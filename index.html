@@ -585,7 +585,8 @@
               <th class="p-3">البيان</th>
               <th class="p-3">مدين (منه)</th>
               <th class="p-3">دائن (له)</th>
-              <th class="p-3 rounded-tl-xl">الرصيد التراكمي</th>
+              <th class="p-3">الرصيد التراكمي</th>
+              <th class="p-3 rounded-tl-xl text-center no-print">حذف</th>
             </tr>
           </thead>
           <tbody id="ledgerTableBody" class="divide-y divide-slate-200 font-semibold"></tbody>
@@ -651,7 +652,8 @@
               <th class="p-3">التاريخ</th>
               <th class="p-3">البيان</th>
               <th class="p-3">مدين</th>
-              <th class="p-3 rounded-tl-xl">دائن</th>
+              <th class="p-3">دائن</th>
+              <th class="p-3 rounded-tl-xl text-center no-print">حذف</th>
             </tr>
           </thead>
           <tbody id="inquiryResultsBody" class="divide-y font-semibold"></tbody>
@@ -1051,7 +1053,8 @@
               <th class="p-3">البيان</th>
               <th class="p-3">مدين (منه)</th>
               <th class="p-3">دائن (له)</th>
-              <th class="p-3 rounded-tl-xl">الرصيد التراكمي</th>
+              <th class="p-3">الرصيد التراكمي</th>
+              <th class="p-3 rounded-tl-xl text-center no-print">حذف</th>
             </tr>
           </thead>
           <tbody id="s-ledgerTableBody" class="divide-y divide-slate-200 font-semibold"></tbody>
@@ -1124,7 +1127,8 @@
               <th class="p-3">التاريخ</th>
               <th class="p-3">البيان</th>
               <th class="p-3">مدين</th>
-              <th class="p-3 rounded-tl-xl">دائن</th>
+              <th class="p-3">دائن</th>
+              <th class="p-3 rounded-tl-xl text-center no-print">حذف</th>
             </tr>
           </thead>
           <tbody id="s-inquiryResultsBody" class="divide-y font-semibold"></tbody>
@@ -2299,6 +2303,13 @@ function saharRenderSelectedLedger() {
       <td class="p-3 text-rose-700 font-bold">${r.debit ? fmt(r.debit) : '-'}</td>
       <td class="p-3 text-purple-700 font-bold">${r.credit ? fmt(r.credit) : '-'}</td>
       <td class="p-3 font-black text-slate-900 bg-amber-50/60">${fmt(running)}</td>
+      <td class="p-3 text-center no-print">
+        <button type="button" onclick="saharDeleteLedgerRow('${key}', ${idx})"
+                class="px-2.5 py-1 rounded-lg bg-rose-100 hover:bg-rose-600 text-rose-700 hover:text-white font-bold text-xs transition inline-flex items-center gap-1 cursor-pointer"
+                title="حذف هذه الحركة">
+          <span>🗑️</span> حذف
+        </button>
+      </td>
     `;
     tbody.appendChild(tr);
   });
@@ -2310,7 +2321,7 @@ function saharRenderJournalCards() {
   const container = document.getElementById('s-journalCardsContainer');
   container.innerHTML = "";
 
-  saharAppData.journal.forEach(entry => {
+  saharAppData.journal.forEach((entry, jIdx) => {
     const totalD = entry.lines.reduce((s, l) => s + l.debit, 0);
     const totalC = entry.lines.reduce((s, l) => s + l.credit, 0);
 
@@ -2322,7 +2333,14 @@ function saharRenderJournalCards() {
           <span class="bg-amber-300 text-rose-950 font-black px-3 py-0.5 rounded-lg text-sm">قيد رقم ${entry.no}</span>
           <span class="font-bold text-sm md:text-base">${entry.title}</span>
         </div>
-        <span class="text-xs text-rose-200 font-bold">${entry.date ? 'التاريخ: ' + entry.date : 'قسم سحر تثمين'}</span>
+        <div class="flex items-center gap-3">
+          <span class="text-xs text-rose-200 font-bold">${entry.date ? 'التاريخ: ' + entry.date : 'قسم سحر تثمين'}</span>
+          <button type="button" onclick="saharDeleteJournalEntry(${jIdx})"
+                  class="no-print px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-black text-xs shadow transition inline-flex items-center gap-1 cursor-pointer"
+                  title="حذف هذا القيد وما يرتبط به من حركات">
+            <span>🗑️</span> حذف القيد
+          </button>
+        </div>
       </div>
       <div class="p-4 overflow-x-auto">
         <table class="w-full text-sm text-right">
@@ -2419,32 +2437,33 @@ function saharSubmitQuickEntry(e) {
   const cost = Number(document.getElementById('s-qCostAmount').value || 0);
   const desc = document.getElementById('s-qDesc').value.trim();
   const no = saharGetNextEntryNo();
+  const txId = 'stx_' + Date.now();
 
   if (type === 'buyMother') {
-    saharAppData.mothersAssets.push({ date, desc: `${desc} قيد ${no}`, debit: amount, credit: 0 });
-    saharAppData.custodyObada.push({ date, desc: `${desc} قيد ${no}`, debit: 0, credit: amount });
+    saharAppData.mothersAssets.push({ txId, date, desc: `${desc} قيد ${no}`, debit: amount, credit: 0 });
+    saharAppData.custodyObada.push({ txId, date, desc: `${desc} قيد ${no}`, debit: 0, credit: amount });
     saharAppData.journal.push({
-      no, date, title: `اثبات ${desc}`,
+      txId, no, date, title: `اثبات ${desc}`,
       lines: [
         { account: "حـ/ أصول حيوية رؤوس العجول للتثمين", debit: amount, credit: 0 },
         { account: "حـ/ عهدة عبادة للإستثمار في العجول", debit: 0, credit: amount }
       ]
     });
   } else if (type === 'buyInventory') {
-    saharAppData.inventory.push({ date, desc: `${desc} قيد ${no}`, debit: amount, credit: 0 });
-    saharAppData.custodyObada.push({ date, desc: `${desc} قيد ${no}`, debit: 0, credit: amount });
+    saharAppData.inventory.push({ txId, date, desc: `${desc} قيد ${no}`, debit: amount, credit: 0 });
+    saharAppData.custodyObada.push({ txId, date, desc: `${desc} قيد ${no}`, debit: 0, credit: amount });
     saharAppData.journal.push({
-      no, date, title: `اثبات ${desc}`,
+      txId, no, date, title: `اثبات ${desc}`,
       lines: [
         { account: "حـ/ عجول بغرض البيع- مخزون", debit: amount, credit: 0 },
         { account: "حـ/ عهدة عبادة للإستثمار في العجول", debit: 0, credit: amount }
       ]
     });
   } else if (type === 'birth') {
-    saharAppData.calvesAssets.push({ date, desc: `${desc} قيد ${no}`, debit: amount, credit: 0 });
-    saharAppData.birthRevenue.push({ date, desc: `${desc} قيد ${no}`, debit: 0, credit: amount });
+    saharAppData.calvesAssets.push({ txId, date, desc: `${desc} قيد ${no}`, debit: amount, credit: 0 });
+    saharAppData.birthRevenue.push({ txId, date, desc: `${desc} قيد ${no}`, debit: 0, credit: amount });
     saharAppData.journal.push({
-      no, date, title: `اثبات إنتاج ولادة: ${desc}`,
+      txId, no, date, title: `اثبات إنتاج ولادة: ${desc}`,
       lines: [
         { account: "حـ/ أصول حيوية مواليد عجول", debit: amount, credit: 0 },
         { account: "حـ/ إيرادات انتاج أمهات العجول", debit: 0, credit: amount }
@@ -2452,12 +2471,12 @@ function saharSubmitQuickEntry(e) {
     });
   } else if (type === 'sellCalf') {
     const profit = amount - cost;
-    saharAppData.custodyObada.push({ date, desc: `${desc} قيد ${no}`, debit: amount, credit: 0 });
-    saharAppData.calvesAssets.push({ date, desc: `${desc} قيد ${no}`, debit: 0, credit: cost });
+    saharAppData.custodyObada.push({ txId, date, desc: `${desc} قيد ${no}`, debit: amount, credit: 0 });
+    saharAppData.calvesAssets.push({ txId, date, desc: `${desc} قيد ${no}`, debit: 0, credit: cost });
     if (profit >= 0) {
-      saharAppData.profitsLoss.push({ date, desc: `${desc} قيد ${no}`, debit: 0, credit: profit });
+      saharAppData.profitsLoss.push({ txId, date, desc: `${desc} قيد ${no}`, debit: 0, credit: profit });
       saharAppData.journal.push({
-        no, date, title: `اثبات ${desc}`,
+        txId, no, date, title: `اثبات ${desc}`,
         lines: [
           { account: "حـ/ عهدة عبادة للإستثمار في العجول", debit: amount, credit: 0 },
           { account: "حـ/ أصول حيوية مواليد عجول", debit: 0, credit: cost },
@@ -2467,10 +2486,11 @@ function saharSubmitQuickEntry(e) {
       const half = profit / 2;
       if (half > 0) {
         const no2 = saharGetNextEntryNo();
-        saharAppData.jariObada.push({ date, desc: `نصيب عبادة من ${desc} قيد ${no2}`, debit: half, credit: 0 });
-        saharAppData.custodyObada.push({ date, desc: `ترحيل نصيب عبادة من ${desc} قيد ${no2}`, debit: 0, credit: half });
+        const txId2 = 'stx_' + (Date.now() + 1);
+        saharAppData.jariObada.push({ txId: txId2, date, desc: `نصيب عبادة من ${desc} قيد ${no2}`, debit: half, credit: 0 });
+        saharAppData.custodyObada.push({ txId: txId2, date, desc: `ترحيل نصيب عبادة من ${desc} قيد ${no2}`, debit: 0, credit: half });
         saharAppData.journal.push({
-          no: no2, date, title: `اثبات توزيع نصيب عبادة من ${desc}`,
+          txId: txId2, no: no2, date, title: `اثبات توزيع نصيب عبادة من ${desc}`,
           lines: [
             { account: "حـ/ جاري عبادة", debit: half, credit: 0 },
             { account: "حـ/ عهدة عبادة للإستثمار في العجول", debit: 0, credit: half }
@@ -2479,9 +2499,9 @@ function saharSubmitQuickEntry(e) {
       }
     } else {
       const loss = Math.abs(profit);
-      saharAppData.profitsLoss.push({ date, desc: `خسارة ${desc} قيد ${no}`, debit: loss, credit: 0 });
+      saharAppData.profitsLoss.push({ txId, date, desc: `خسارة ${desc} قيد ${no}`, debit: loss, credit: 0 });
       saharAppData.journal.push({
-        no, date, title: `اثبات ${desc} بخسارة`,
+        txId, no, date, title: `اثبات ${desc} بخسارة`,
         lines: [
           { account: "حـ/ عهدة عبادة للإستثمار في العجول", debit: amount, credit: 0 },
           { account: "حـ/ خسائر بيع عجول", debit: loss, credit: 0 },
@@ -2491,12 +2511,12 @@ function saharSubmitQuickEntry(e) {
     }
   } else if (type === 'sellMother') {
     const diff = amount - cost;
-    saharAppData.custodyObada.push({ date, desc: `${desc} قيد ${no}`, debit: amount, credit: 0 });
-    saharAppData.mothersAssets.push({ date, desc: `${desc} قيد ${no}`, debit: 0, credit: cost });
+    saharAppData.custodyObada.push({ txId, date, desc: `${desc} قيد ${no}`, debit: amount, credit: 0 });
+    saharAppData.mothersAssets.push({ txId, date, desc: `${desc} قيد ${no}`, debit: 0, credit: cost });
     if (diff >= 0) {
-      saharAppData.profitsLoss.push({ date, desc: `${desc} قيد ${no}`, debit: 0, credit: diff });
+      saharAppData.profitsLoss.push({ txId, date, desc: `${desc} قيد ${no}`, debit: 0, credit: diff });
       saharAppData.journal.push({
-        no, date, title: `اثبات ${desc}`,
+        txId, no, date, title: `اثبات ${desc}`,
         lines: [
           { account: "حـ/ عهدة عبادة للإستثمار في العجول", debit: amount, credit: 0 },
           { account: "حـ/ أصول حيوية رؤوس العجول", debit: 0, credit: cost },
@@ -2505,9 +2525,9 @@ function saharSubmitQuickEntry(e) {
       });
     } else {
       const loss = Math.abs(diff);
-      saharAppData.profitsLoss.push({ date, desc: `خسارة ${desc} قيد ${no}`, debit: loss, credit: 0 });
+      saharAppData.profitsLoss.push({ txId, date, desc: `خسارة ${desc} قيد ${no}`, debit: loss, credit: 0 });
       saharAppData.journal.push({
-        no, date, title: `اثبات ${desc} بخسارة ${fmt(loss)}`,
+        txId, no, date, title: `اثبات ${desc} بخسارة ${fmt(loss)}`,
         lines: [
           { account: "حـ/ عهدة عبادة للإستثمار في العجول", debit: amount, credit: 0 },
           { account: "حـ/ خسائر بيع عجول", debit: loss, credit: 0 },
@@ -2516,20 +2536,20 @@ function saharSubmitQuickEntry(e) {
       });
     }
   } else if (type === 'capitalObada') {
-    saharAppData.custodyObada.push({ date, desc: `${desc} قيد ${no}`, debit: amount, credit: 0 });
-    saharAppData.jariSahar.push({ date, desc: `${desc} قيد ${no}`, debit: 0, credit: amount });
+    saharAppData.custodyObada.push({ txId, date, desc: `${desc} قيد ${no}`, debit: amount, credit: 0 });
+    saharAppData.jariSahar.push({ txId, date, desc: `${desc} قيد ${no}`, debit: 0, credit: amount });
     saharAppData.journal.push({
-      no, date, title: `اثبات ${desc}`,
+      txId, no, date, title: `اثبات ${desc}`,
       lines: [
         { account: "حـ/ عهدة عبادة للإستثمار في العجول", debit: amount, credit: 0 },
         { account: "حـ/ جاري سحر", debit: 0, credit: amount }
       ]
     });
   } else if (type === 'capitalSaad') {
-    saharAppData.custodySaad.push({ date, desc: `${desc} قيد ${no}`, debit: amount, credit: 0 });
-    saharAppData.jariSahar.push({ date, desc: `${desc} قيد ${no}`, debit: 0, credit: amount });
+    saharAppData.custodySaad.push({ txId, date, desc: `${desc} قيد ${no}`, debit: amount, credit: 0 });
+    saharAppData.jariSahar.push({ txId, date, desc: `${desc} قيد ${no}`, debit: 0, credit: amount });
     saharAppData.journal.push({
-      no, date, title: `اثبات ${desc}`,
+      txId, no, date, title: `اثبات ${desc}`,
       lines: [
         { account: "حـ/ عهدة سعد", debit: amount, credit: 0 },
         { account: "حـ/ جاري سحر", debit: 0, credit: amount }
@@ -2625,11 +2645,12 @@ function saharSubmitManualEntry(e) {
     return;
   }
 
+  const txId = 'stx_' + Date.now();
   lines.forEach(l => {
-    saharAppData[l.accKey].push({ date, desc: `${l.lineDesc} قيد ${no}`, debit: l.debit, credit: l.credit });
+    saharAppData[l.accKey].push({ txId, date, desc: `${l.lineDesc} قيد ${no}`, debit: l.debit, credit: l.credit });
   });
   saharAppData.journal.push({
-    no, date, title,
+    txId, no, date, title,
     lines: lines.map(l => ({ account: l.account, debit: l.debit, credit: l.credit }))
   });
 
@@ -2650,11 +2671,11 @@ function saharRunInquiry() {
   let results = [];
 
   keys.forEach(k => {
-    saharAppData[k].forEach(r => {
+    saharAppData[k].forEach((r, idx) => {
       if (kw && !r.desc.toLowerCase().includes(kw)) return;
       if (from && r.date && r.date < from) return;
       if (to && r.date && r.date > to) return;
-      results.push({ accName: SAHAR_ACCOUNT_META[k].name, ...r });
+      results.push({ accKey: k, rowIdx: idx, accName: SAHAR_ACCOUNT_META[k].name, ...r });
     });
   });
 
@@ -2671,6 +2692,12 @@ function saharRunInquiry() {
       <td class="p-3">${r.desc}</td>
       <td class="p-3 text-rose-700 font-bold">${r.debit ? fmt(r.debit) : '-'}</td>
       <td class="p-3 text-purple-700 font-bold">${r.credit ? fmt(r.credit) : '-'}</td>
+      <td class="p-3 text-center no-print">
+        <button type="button" onclick="saharDeleteLedgerRow('${r.accKey}', ${r.rowIdx})"
+                class="px-2.5 py-1 rounded-lg bg-rose-100 hover:bg-rose-600 text-rose-700 hover:text-white font-bold text-xs transition inline-flex items-center gap-1 cursor-pointer">
+          <span>🗑️</span> حذف
+        </button>
+      </td>
     `;
     tbody.appendChild(tr);
   });
@@ -3369,6 +3396,13 @@ function renderSelectedLedger() {
       <td class="p-3 text-emerald-700 font-bold">${r.debit ? fmt(r.debit) : '-'}</td>
       <td class="p-3 text-rose-700 font-bold">${r.credit ? fmt(r.credit) : '-'}</td>
       <td class="p-3 font-black text-slate-900 bg-amber-50/60">${fmt(running)}</td>
+      <td class="p-3 text-center no-print">
+        <button type="button" onclick="ramyDeleteLedgerRow('${key}', ${idx})"
+                class="px-2.5 py-1 rounded-lg bg-rose-100 hover:bg-rose-600 text-rose-700 hover:text-white font-bold text-xs transition inline-flex items-center gap-1 cursor-pointer"
+                title="حذف هذه الحركة">
+          <span>🗑️</span> حذف
+        </button>
+      </td>
     `;
     tbody.appendChild(tr);
   });
@@ -3381,7 +3415,7 @@ function renderJournalCards() {
   const container = document.getElementById('journalCardsContainer');
   container.innerHTML = "";
 
-  appData.journal.forEach(entry => {
+  appData.journal.forEach((entry, jIdx) => {
     const totalD = entry.lines.reduce((s, l) => s + l.debit, 0);
     const totalC = entry.lines.reduce((s, l) => s + l.credit, 0);
 
@@ -3393,7 +3427,14 @@ function renderJournalCards() {
           <span class="bg-amber-400 text-slate-950 font-black px-3 py-0.5 rounded-lg text-sm">قيد رقم ${entry.no}</span>
           <span class="font-bold text-sm md:text-base">${entry.title}</span>
         </div>
-        <span class="text-xs text-emerald-300 font-bold">التاريخ: ${entry.date}</span>
+        <div class="flex items-center gap-3">
+          <span class="text-xs text-emerald-300 font-bold">التاريخ: ${entry.date}</span>
+          <button type="button" onclick="ramyDeleteJournalEntry(${jIdx})"
+                  class="no-print px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-black text-xs shadow transition inline-flex items-center gap-1 cursor-pointer"
+                  title="حذف هذا القيد وما يرتبط به من حركات">
+            <span>🗑️</span> حذف القيد
+          </button>
+        </div>
       </div>
       <div class="p-4 overflow-x-auto">
         <table class="w-full text-sm text-right">
@@ -3490,13 +3531,14 @@ function submitQuickEntry(e) {
   const amount = Number(document.getElementById('qAmount').value);
   const cost = Number(document.getElementById('qCostAmount').value || 0);
   const desc = document.getElementById('qDesc').value.trim();
+  const txId = 'rtx_' + Date.now();
 
   if (type === 'buy') {
     const no = getNextEntryNo();
-    appData.assets.push({ date, desc: `${desc} قيد ${no}`, debit: amount, credit: 0 });
-    appData.custody.push({ date, desc: `${desc} قيد ${no}`, debit: 0, credit: amount });
+    appData.assets.push({ txId, date, desc: `${desc} قيد ${no}`, debit: amount, credit: 0 });
+    appData.custody.push({ txId, date, desc: `${desc} قيد ${no}`, debit: 0, credit: amount });
     appData.journal.push({
-      no, date, title: `اثبات ${desc}`,
+      txId, no, date, title: `اثبات ${desc}`,
       lines: [
         { account: "حـ/ أصول متاجرة العجول", debit: amount, credit: 0 },
         { account: "حـ/ عهدة عبادة لشراء العجول", debit: 0, credit: amount }
@@ -3506,11 +3548,11 @@ function submitQuickEntry(e) {
     const profit = amount - cost;
     const obadaShare = profit / 2;
     const no1 = getNextEntryNo();
-    appData.custody.push({ date, desc: `${desc} (مكسب ${fmt(profit)} يوزع مناصفة) قيد ${no1}`, debit: amount, credit: 0 });
-    appData.assets.push({ date, desc: `${desc} (مكسب ${fmt(profit)}) قيد ${no1}`, debit: 0, credit: cost });
-    appData.profits.push({ date, desc: `أرباح ${desc} تقسم مناصفة`, debit: 0, credit: profit });
+    appData.custody.push({ txId, date, desc: `${desc} (مكسب ${fmt(profit)} يوزع مناصفة) قيد ${no1}`, debit: amount, credit: 0 });
+    appData.assets.push({ txId, date, desc: `${desc} (مكسب ${fmt(profit)}) قيد ${no1}`, debit: 0, credit: cost });
+    appData.profits.push({ txId, date, desc: `أرباح ${desc} تقسم مناصفة`, debit: 0, credit: profit });
     appData.journal.push({
-      no: no1, date, title: `اثبات ${desc} وتحميل عبادة بكامل القيمة`,
+      txId, no: no1, date, title: `اثبات ${desc} وتحميل عبادة بكامل القيمة`,
       lines: [
         { account: "حـ/ عهدة عبادة لشراء العجول", debit: amount, credit: 0 },
         { account: "حـ/ أصول متاجرة العجول", debit: 0, credit: cost },
@@ -3520,10 +3562,11 @@ function submitQuickEntry(e) {
 
     if (obadaShare > 0) {
       const no2 = getNextEntryNo();
-      appData.obada.push({ date, desc: `صرف مكسب عبادة من ${desc}`, debit: obadaShare, credit: 0 });
-      appData.custody.push({ date, desc: `مكسب عبادة من ${desc} قيد ${no2}`, debit: 0, credit: obadaShare });
+      const txId2 = 'rtx_' + (Date.now() + 1);
+      appData.obada.push({ txId: txId2, date, desc: `صرف مكسب عبادة من ${desc}`, debit: obadaShare, credit: 0 });
+      appData.custody.push({ txId: txId2, date, desc: `مكسب عبادة من ${desc} قيد ${no2}`, debit: 0, credit: obadaShare });
       appData.journal.push({
-        no: no2, date, title: `اثبات توزيع حصة عبادة من ربح ${desc}`,
+        txId: txId2, no: no2, date, title: `اثبات توزيع حصة عبادة من ربح ${desc}`,
         lines: [
           { account: "حـ/ جاري الشريك عبادة", debit: obadaShare, credit: 0 },
           { account: "حـ/ عهدة عبادة لشراء العجول", debit: 0, credit: obadaShare }
@@ -3532,10 +3575,10 @@ function submitQuickEntry(e) {
     }
   } else if (type === 'capital') {
     const no = getNextEntryNo();
-    appData.custody.push({ date, desc: `${desc} قيد ${no}`, debit: amount, credit: 0 });
-    appData.ramy.push({ date, desc: `${desc} قيد ${no}`, debit: 0, credit: amount });
+    appData.custody.push({ txId, date, desc: `${desc} قيد ${no}`, debit: amount, credit: 0 });
+    appData.ramy.push({ txId, date, desc: `${desc} قيد ${no}`, debit: 0, credit: amount });
     appData.journal.push({
-      no, date, title: `اثبات ${desc}`,
+      txId, no, date, title: `اثبات ${desc}`,
       lines: [
         { account: "حـ/ عهدة عبادة لشراء العجول", debit: amount, credit: 0 },
         { account: "حـ/ جاري الشريك رامي", debit: 0, credit: amount }
@@ -3543,10 +3586,10 @@ function submitQuickEntry(e) {
     });
   } else if (type === 'withdraw') {
     const no = getNextEntryNo();
-    appData.ramy.push({ date, desc: `${desc} قيد ${no}`, debit: amount, credit: 0 });
-    appData.custody.push({ date, desc: `${desc} قيد ${no}`, debit: 0, credit: amount });
+    appData.ramy.push({ txId, date, desc: `${desc} قيد ${no}`, debit: amount, credit: 0 });
+    appData.custody.push({ txId, date, desc: `${desc} قيد ${no}`, debit: 0, credit: amount });
     appData.journal.push({
-      no, date, title: `اثبات ${desc}`,
+      txId, no, date, title: `اثبات ${desc}`,
       lines: [
         { account: "حـ/ جاري الشريك رامي", debit: amount, credit: 0 },
         { account: "حـ/ عهدة عبادة لشراء العجول", debit: 0, credit: amount }
@@ -3554,10 +3597,10 @@ function submitQuickEntry(e) {
     });
   } else if (type === 'expense') {
     const no = getNextEntryNo();
-    appData.profits.push({ date, desc: `مصروفات: ${desc} قيد ${no}`, debit: amount, credit: 0 });
-    appData.custody.push({ date, desc: `مصروفات: ${desc} قيد ${no}`, debit: 0, credit: amount });
+    appData.profits.push({ txId, date, desc: `مصروفات: ${desc} قيد ${no}`, debit: amount, credit: 0 });
+    appData.custody.push({ txId, date, desc: `مصروفات: ${desc} قيد ${no}`, debit: 0, credit: amount });
     appData.journal.push({
-      no, date, title: `اثبات مصروفات ${desc}`,
+      txId, no, date, title: `اثبات مصروفات ${desc}`,
       lines: [
         { account: "حـ/ أرباح بيع العجول (مصروفات)", debit: amount, credit: 0 },
         { account: "حـ/ عهدة عبادة لشراء العجول", debit: 0, credit: amount }
@@ -3647,11 +3690,12 @@ function submitManualEntry(e) {
     return;
   }
 
+  const txId = 'rtx_' + Date.now();
   lines.forEach(l => {
-    appData[l.accKey].push({ date, desc: `${l.lineDesc} قيد ${no}`, debit: l.debit, credit: l.credit });
+    appData[l.accKey].push({ txId, date, desc: `${l.lineDesc} قيد ${no}`, debit: l.debit, credit: l.credit });
   });
   appData.journal.push({
-    no, date, title,
+    txId, no, date, title,
     lines: lines.map(l => ({ account: l.account, debit: l.debit, credit: l.credit }))
   });
 
@@ -3672,11 +3716,11 @@ function runInquiry() {
   let results = [];
 
   keys.forEach(k => {
-    appData[k].forEach(r => {
+    appData[k].forEach((r, idx) => {
       if (kw && !r.desc.toLowerCase().includes(kw)) return;
       if (from && r.date < from) return;
       if (to && r.date > to) return;
-      results.push({ accName: ACCOUNT_META[k].name, ...r });
+      results.push({ accKey: k, rowIdx: idx, accName: ACCOUNT_META[k].name, ...r });
     });
   });
 
@@ -3693,6 +3737,12 @@ function runInquiry() {
       <td class="p-3">${r.desc}</td>
       <td class="p-3 text-emerald-700 font-bold">${r.debit ? fmt(r.debit) : '-'}</td>
       <td class="p-3 text-rose-700 font-bold">${r.credit ? fmt(r.credit) : '-'}</td>
+      <td class="p-3 text-center no-print">
+        <button type="button" onclick="ramyDeleteLedgerRow('${r.accKey}', ${r.rowIdx})"
+                class="px-2.5 py-1 rounded-lg bg-rose-100 hover:bg-rose-600 text-rose-700 hover:text-white font-bold text-xs transition inline-flex items-center gap-1 cursor-pointer">
+          <span>🗑️</span> حذف
+        </button>
+      </td>
     `;
     tbody.appendChild(tr);
   });
@@ -4625,10 +4675,17 @@ function trMarkPendingAsReceived(id) {
 }
 
 function trDeleteItem(collection, id) {
-  if (!confirm('هل أنت متأكد من حذف هذا السجل؟')) return;
-  trData[collection] = trData[collection].filter(x => x.id !== id);
-  trSaveData();
-  trRefreshAll();
+  const item = (trData[collection] || []).find(x => x.id === id);
+  if (!item) return;
+  const label = item.title || item.monthLabel || item.note || 'هذا السجل';
+  openUniversalDeleteModal(
+    `هل أنت متأكد من حذف الحركة التالية من «رامي متاجرة» نهائياً؟<br><span class="text-rose-700 font-black mt-1 inline-block">«${label}»</span>`,
+    function() {
+      trData[collection] = trData[collection].filter(x => x.id !== id);
+      trSaveData();
+      trRefreshAll();
+    }
+  );
 }
 
 // Tables Rendering
@@ -4657,7 +4714,7 @@ function trRenderDealsTable() {
           : '<span class="px-2.5 py-1 rounded-full text-xs font-black bg-amber-100 text-amber-800">قائم بالمزرعة</span>'}
       </td>
       <td class="p-3">
-        <button onclick="trDeleteItem('deals', '${d.id}')" class="text-rose-600 hover:text-rose-800 font-bold text-xs">حذف</button>
+        <button type="button" onclick="trDeleteItem('deals', '${d.id}')" class="px-2.5 py-1 rounded-lg bg-rose-100 hover:bg-rose-600 text-rose-700 hover:text-white font-bold text-xs transition inline-flex items-center gap-1 cursor-pointer"><span>🗑️</span> حذف</button>
       </td>
     </tr>
   `).join('');
@@ -4683,7 +4740,7 @@ function trRenderSettlementsTable() {
       <td class="p-3 text-slate-800">${s.note}</td>
       <td class="p-3 whitespace-nowrap space-x-1 space-x-reverse">
         ${s.status === 'pending' ? `<button onclick="trMarkPendingAsReceived('${s.id}')" class="px-2 py-1 rounded bg-emerald-600 text-white text-xs font-bold">تحصيل الآن</button>` : ''}
-        <button onclick="trDeleteItem('settlements', '${s.id}')" class="text-rose-600 hover:text-rose-800 font-bold text-xs">حذف</button>
+        <button type="button" onclick="trDeleteItem('settlements', '${s.id}')" class="px-2.5 py-1 rounded-lg bg-rose-100 hover:bg-rose-600 text-rose-700 hover:text-white font-bold text-xs transition inline-flex items-center gap-1 cursor-pointer"><span>🗑️</span> حذف</button>
       </td>
     </tr>
   `).join('');
@@ -4706,7 +4763,7 @@ function trRenderCapitalTable() {
         <td class="p-3 font-black text-emerald-700">${ret ? fmt(ret) + ' ج.م' : '—'}</td>
         <td class="p-3 font-black bg-blue-50 text-indigo-950">${fmt(running)} ج.م</td>
         <td class="p-3">
-          ${m.id === 'cap_init_2024' ? '<span class="text-xs text-slate-400">أساسي</span>' : `<button onclick="trDeleteItem('capitalMoves', '${m.id}')" class="text-rose-600 font-bold text-xs">حذف</button>`}
+          ${m.id === 'cap_init_2024' ? '<span class="text-xs text-slate-400">أساسي</span>' : `<button type="button" onclick="trDeleteItem('capitalMoves', '${m.id}')" class="px-2.5 py-1 rounded-lg bg-rose-100 hover:bg-rose-600 text-rose-700 hover:text-white font-bold text-xs transition inline-flex items-center gap-1 cursor-pointer"><span>🗑️</span> حذف</button>`}
         </td>
       </tr>
     `;
@@ -5392,6 +5449,185 @@ function saharHandleBackupFile(e) {
   reader.readAsText(file);
 }
 
+
+// ==================== دوال الحذف وتأكيد الحذف لجميع البرامج الثلاثة ====================
+let universalDeleteCallback = null;
+
+function openUniversalDeleteModal(messageHtml, onConfirm) {
+  const modal = document.getElementById('universalDeleteConfirmModal');
+  const msgEl = document.getElementById('universalDeleteConfirmMsg');
+  const confirmBtn = document.getElementById('universalDeleteConfirmBtn');
+  if (!modal || !msgEl || !confirmBtn) return;
+
+  msgEl.innerHTML = messageHtml;
+  universalDeleteCallback = onConfirm;
+  confirmBtn.onclick = function() {
+    const cb = universalDeleteCallback;
+    closeUniversalDeleteModal();
+    if (typeof cb === 'function') cb();
+  };
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+}
+
+function closeUniversalDeleteModal() {
+  const modal = document.getElementById('universalDeleteConfirmModal');
+  if (!modal) return;
+  modal.classList.add('hidden');
+  modal.classList.remove('flex');
+  universalDeleteCallback = null;
+}
+
+// 1) حذف حركة أو قيد في «رامي تثمين»
+function ramyDeleteLedgerRow(accKey, rowIdx) {
+  const rows = appData[accKey];
+  if (!rows || !rows[rowIdx]) return;
+  const row = rows[rowIdx];
+  const amount = row.debit || row.credit || 0;
+  const accName = ACCOUNT_META[accKey] ? ACCOUNT_META[accKey].name : accKey;
+
+  if (row.txId) {
+    openUniversalDeleteModal(
+      `هذه الحركة مرتبطة بقيد محاسبي في «رامي تثمين»:<br><span class="text-rose-700 font-black mt-1 inline-block">«${row.desc}» (${fmt(amount)} ج.م)</span><br><span class="text-xs text-slate-600 mt-1 block">سيتم حذف الحركة من جميع الحسابات المرتبطة بها ومن دفتر القيود اليومية. هل تريد التأكيد؟</span>`,
+      function() {
+        const targetTx = row.txId;
+        Object.keys(ACCOUNT_META).forEach(k => {
+          appData[k] = appData[k].filter(item => item.txId !== targetTx);
+        });
+        appData.journal = appData.journal.filter(j => j.txId !== targetTx);
+        saveAppData();
+        refreshAllViews();
+      }
+    );
+  } else {
+    openUniversalDeleteModal(
+      `هل أنت متأكد من حذف هذه الحركة من (${accName}) في «رامي تثمين» نهائياً؟<br><span class="text-rose-700 font-black mt-1 inline-block">«${row.desc}» (${fmt(amount)} ج.م)</span>`,
+      function() {
+        appData[accKey].splice(rowIdx, 1);
+        saveAppData();
+        refreshAllViews();
+      }
+    );
+  }
+}
+
+function ramyDeleteJournalEntry(jIdx) {
+  const entry = appData.journal[jIdx];
+  if (!entry) return;
+  openUniversalDeleteModal(
+    `هل أنت متأكد من حذف القيد رقم (${entry.no}) من «رامي تثمين» نهائياً؟<br><span class="text-rose-700 font-black mt-1 inline-block">«${entry.title}»</span>`,
+    function() {
+      const targetTx = entry.txId;
+      const targetNo = entry.no;
+      appData.journal.splice(jIdx, 1);
+      if (targetTx) {
+        Object.keys(ACCOUNT_META).forEach(k => {
+          appData[k] = appData[k].filter(item => item.txId !== targetTx);
+        });
+      } else {
+        const suffixA = ` قيد ${targetNo}`;
+        const suffixB = ` ق ${targetNo}`;
+        const suffixC = ` ق${targetNo}`;
+        Object.keys(ACCOUNT_META).forEach(k => {
+          appData[k] = appData[k].filter(item => {
+            const d = item.desc || '';
+            return !(d.endsWith(suffixA) || d.endsWith(suffixB) || d.endsWith(suffixC));
+          });
+        });
+      }
+      saveAppData();
+      refreshAllViews();
+    }
+  );
+}
+
+// 2) حذف حركة أو قيد في «سحر تثمين»
+function saharDeleteLedgerRow(accKey, rowIdx) {
+  const rows = saharAppData[accKey];
+  if (!rows || !rows[rowIdx]) return;
+  const row = rows[rowIdx];
+  const amount = row.debit || row.credit || 0;
+  const accName = SAHAR_ACCOUNT_META[accKey] ? SAHAR_ACCOUNT_META[accKey].name : accKey;
+
+  if (row.txId) {
+    openUniversalDeleteModal(
+      `هذه الحركة مرتبطة بقيد محاسبي في «سحر تثمين»:<br><span class="text-rose-700 font-black mt-1 inline-block">«${row.desc}» (${fmt(amount)} ج.م)</span><br><span class="text-xs text-slate-600 mt-1 block">سيتم حذف الحركة من جميع الحسابات المرتبطة بها ومن دفتر القيود اليومية. هل تريد التأكيد؟</span>`,
+      function() {
+        const targetTx = row.txId;
+        Object.keys(SAHAR_ACCOUNT_META).forEach(k => {
+          saharAppData[k] = saharAppData[k].filter(item => item.txId !== targetTx);
+        });
+        saharAppData.journal = saharAppData.journal.filter(j => j.txId !== targetTx);
+        saharSaveAppData();
+        saharRefreshAllViews();
+      }
+    );
+  } else {
+    openUniversalDeleteModal(
+      `هل أنت متأكد من حذف هذه الحركة من (${accName}) في «سحر تثمين» نهائياً؟<br><span class="text-rose-700 font-black mt-1 inline-block">«${row.desc}» (${fmt(amount)} ج.م)</span>`,
+      function() {
+        saharAppData[accKey].splice(rowIdx, 1);
+        saharSaveAppData();
+        saharRefreshAllViews();
+      }
+    );
+  }
+}
+
+function saharDeleteJournalEntry(jIdx) {
+  const entry = saharAppData.journal[jIdx];
+  if (!entry) return;
+  openUniversalDeleteModal(
+    `هل أنت متأكد من حذف القيد رقم (${entry.no}) من «سحر تثمين» نهائياً؟<br><span class="text-rose-700 font-black mt-1 inline-block">«${entry.title}»</span>`,
+    function() {
+      const targetTx = entry.txId;
+      const targetNo = entry.no;
+      saharAppData.journal.splice(jIdx, 1);
+      if (targetTx) {
+        Object.keys(SAHAR_ACCOUNT_META).forEach(k => {
+          saharAppData[k] = saharAppData[k].filter(item => item.txId !== targetTx);
+        });
+      } else {
+        const suffixA = ` قيد ${targetNo}`;
+        const suffixB = ` ق ${targetNo}`;
+        const suffixC = ` ق${targetNo}`;
+        Object.keys(SAHAR_ACCOUNT_META).forEach(k => {
+          saharAppData[k] = saharAppData[k].filter(item => {
+            const d = item.desc || '';
+            return !(d.endsWith(suffixA) || d.endsWith(suffixB) || d.endsWith(suffixC));
+          });
+        });
+      }
+      saharSaveAppData();
+      saharRefreshAllViews();
+    }
+  );
+}
+
 </script>
+
+<!-- ==================== نافذة تأكيد الحذف الموحدة لجميع البرامج الثلاثة ==================== -->
+<div id="universalDeleteConfirmModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm hidden items-center justify-center z-[70] p-4">
+  <div class="bg-white rounded-3xl max-w-md w-full p-7 text-center shadow-2xl border-t-8 border-rose-600 transform transition-all">
+    <div class="w-16 h-16 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto mb-4 text-3xl shadow-inner">
+      🗑️
+    </div>
+    <h3 class="text-2xl font-black text-slate-900 mb-2">تأكيد حذف الحركة</h3>
+    <p id="universalDeleteConfirmMsg" class="text-sm font-bold text-slate-700 bg-rose-50 border border-rose-200 rounded-2xl p-3.5 my-3 leading-relaxed">
+      هل أنت متأكد من رغبتك في حذف هذه الحركة نهائياً؟ لا يمكن التراجع عن هذه العملية بعد التأكيد.
+    </p>
+    <div class="grid grid-cols-2 gap-3 mt-5">
+      <button type="button" id="universalDeleteConfirmBtn"
+              class="py-3.5 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-black text-base shadow-lg transition flex items-center justify-center gap-1.5 cursor-pointer">
+        <span>🗑️</span> نعم، احذف نهائياً
+      </button>
+      <button type="button" onclick="closeUniversalDeleteModal()"
+              class="py-3.5 rounded-2xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-black text-base transition cursor-pointer">
+        إلغاء وتراجع
+      </button>
+    </div>
+  </div>
+</div>
+
 </body>
 </html>
