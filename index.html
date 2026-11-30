@@ -586,7 +586,7 @@
               <th class="p-3">مدين (منه)</th>
               <th class="p-3">دائن (له)</th>
               <th class="p-3">الرصيد التراكمي</th>
-              <th class="p-3 rounded-tl-xl text-center no-print">حذف</th>
+              <th class="p-3 rounded-tl-xl text-center no-print">إجراءات</th>
             </tr>
           </thead>
           <tbody id="ledgerTableBody" class="divide-y divide-slate-200 font-semibold"></tbody>
@@ -653,7 +653,7 @@
               <th class="p-3">البيان</th>
               <th class="p-3">مدين</th>
               <th class="p-3">دائن</th>
-              <th class="p-3 rounded-tl-xl text-center no-print">حذف</th>
+              <th class="p-3 rounded-tl-xl text-center no-print">إجراءات</th>
             </tr>
           </thead>
           <tbody id="inquiryResultsBody" class="divide-y font-semibold"></tbody>
@@ -1054,7 +1054,7 @@
               <th class="p-3">مدين (منه)</th>
               <th class="p-3">دائن (له)</th>
               <th class="p-3">الرصيد التراكمي</th>
-              <th class="p-3 rounded-tl-xl text-center no-print">حذف</th>
+              <th class="p-3 rounded-tl-xl text-center no-print">إجراءات</th>
             </tr>
           </thead>
           <tbody id="s-ledgerTableBody" class="divide-y divide-slate-200 font-semibold"></tbody>
@@ -1128,7 +1128,7 @@
               <th class="p-3">البيان</th>
               <th class="p-3">مدين</th>
               <th class="p-3">دائن</th>
-              <th class="p-3 rounded-tl-xl text-center no-print">حذف</th>
+              <th class="p-3 rounded-tl-xl text-center no-print">إجراءات</th>
             </tr>
           </thead>
           <tbody id="s-inquiryResultsBody" class="divide-y font-semibold"></tbody>
@@ -1807,7 +1807,7 @@
                 <th class="p-3">مدفوع لعبادة (+)</th>
                 <th class="p-3">مسترد من عبادة (-)</th>
                 <th class="p-3">رصيد رأس المال</th>
-                <th class="p-3 rounded-tl-xl">حذف</th>
+                <th class="p-3 rounded-tl-xl text-center">إجراءات</th>
               </tr>
             </thead>
             <tbody id="trCapitalTableBody" class="divide-y divide-slate-200 font-semibold"></tbody>
@@ -1889,16 +1889,36 @@ const DEFAULT_PROJECT_PASS = "1234";
 let isProjectUnlocked = false;
 let pendingModuleTarget = null;
 
+function encodeProjectPass(raw) {
+  try {
+    return "enc:" + btoa(unescape(encodeURIComponent(String(raw))));
+  } catch (e) {
+    return String(raw);
+  }
+}
+
+function decodeProjectPass(stored) {
+  if (!stored) return DEFAULT_PROJECT_PASS;
+  if (stored.startsWith("enc:")) {
+    try {
+      return decodeURIComponent(escape(atob(stored.slice(4))));
+    } catch (e) {
+      return DEFAULT_PROJECT_PASS;
+    }
+  }
+  return stored;
+}
+
 function getStoredProjectPassword() {
   try {
     const saved = localStorage.getItem(PROJECT_PASS_STORAGE_KEY);
-    if (saved && saved.length > 0) return saved;
+    if (saved && saved.length > 0) return decodeProjectPass(saved);
   } catch (e) {}
   return DEFAULT_PROJECT_PASS;
 }
 
 function setStoredProjectPassword(newPass) {
-  localStorage.setItem(PROJECT_PASS_STORAGE_KEY, newPass);
+  localStorage.setItem(PROJECT_PASS_STORAGE_KEY, encodeProjectPass(newPass));
 }
 
 function launchUnlockedModule(target) {
@@ -2060,6 +2080,10 @@ function saharResetToOriginalData() {
 }
 
 function openSaharTathmeen() {
+  if (!isProjectUnlocked) {
+    requestProtectedAction("sahar");
+    return;
+  }
   document.getElementById('landingScreen').classList.add('hidden');
   document.getElementById('workspaceScreen').classList.add('hidden');
   document.getElementById('saharWorkspaceScreen').classList.remove('hidden');
@@ -2303,12 +2327,19 @@ function saharRenderSelectedLedger() {
       <td class="p-3 text-rose-700 font-bold">${r.debit ? fmt(r.debit) : '-'}</td>
       <td class="p-3 text-purple-700 font-bold">${r.credit ? fmt(r.credit) : '-'}</td>
       <td class="p-3 font-black text-slate-900 bg-amber-50/60">${fmt(running)}</td>
-      <td class="p-3 text-center no-print">
-        <button type="button" onclick="saharDeleteLedgerRow('${key}', ${idx})"
-                class="px-2.5 py-1 rounded-lg bg-rose-100 hover:bg-rose-600 text-rose-700 hover:text-white font-bold text-xs transition inline-flex items-center gap-1 cursor-pointer"
-                title="حذف هذه الحركة">
-          <span>🗑️</span> حذف
-        </button>
+      <td class="p-3 text-center no-print whitespace-nowrap">
+        <div class="inline-flex items-center gap-1">
+          <button type="button" onclick="saharOpenEditLedgerModal('${key}', ${idx})"
+                  class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-500 text-amber-800 hover:text-white font-bold text-xs transition inline-flex items-center gap-1 cursor-pointer"
+                  title="تعديل هذه الحركة">
+            <span>✏️</span> تعديل
+          </button>
+          <button type="button" onclick="saharDeleteLedgerRow('${key}', ${idx})"
+                  class="px-2.5 py-1 rounded-lg bg-rose-100 hover:bg-rose-600 text-rose-700 hover:text-white font-bold text-xs transition inline-flex items-center gap-1 cursor-pointer"
+                  title="حذف هذه الحركة">
+            <span>🗑️</span> حذف
+          </button>
+        </div>
       </td>
     `;
     tbody.appendChild(tr);
@@ -2335,6 +2366,11 @@ function saharRenderJournalCards() {
         </div>
         <div class="flex items-center gap-3">
           <span class="text-xs text-rose-200 font-bold">${entry.date ? 'التاريخ: ' + entry.date : 'قسم سحر تثمين'}</span>
+          <button type="button" onclick="saharOpenEditJournalModal(${jIdx})"
+                  class="no-print px-3 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-rose-950 font-black text-xs shadow transition inline-flex items-center gap-1 cursor-pointer"
+                  title="تعديل بيانات هذا القيد">
+            <span>✏️</span> تعديل القيد
+          </button>
           <button type="button" onclick="saharDeleteJournalEntry(${jIdx})"
                   class="no-print px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-black text-xs shadow transition inline-flex items-center gap-1 cursor-pointer"
                   title="حذف هذا القيد وما يرتبط به من حركات">
@@ -2426,7 +2462,11 @@ function saharUpdateSellPreview() {
 }
 
 function saharGetNextEntryNo() {
-  return String(saharAppData.journal.length + 1).padStart(2, '0');
+  const maxNo = saharAppData.journal.reduce((mx, j) => {
+    const n = parseInt(String(j.no || '0').replace(/\D/g, ''), 10) || 0;
+    return n > mx ? n : mx;
+  }, 0);
+  return String(maxNo + 1).padStart(2, '0');
 }
 
 function saharSubmitQuickEntry(e) {
@@ -2692,11 +2732,19 @@ function saharRunInquiry() {
       <td class="p-3">${r.desc}</td>
       <td class="p-3 text-rose-700 font-bold">${r.debit ? fmt(r.debit) : '-'}</td>
       <td class="p-3 text-purple-700 font-bold">${r.credit ? fmt(r.credit) : '-'}</td>
-      <td class="p-3 text-center no-print">
-        <button type="button" onclick="saharDeleteLedgerRow('${r.accKey}', ${r.rowIdx})"
-                class="px-2.5 py-1 rounded-lg bg-rose-100 hover:bg-rose-600 text-rose-700 hover:text-white font-bold text-xs transition inline-flex items-center gap-1 cursor-pointer">
-          <span>🗑️</span> حذف
-        </button>
+      <td class="p-3 text-center no-print whitespace-nowrap">
+        <div class="inline-flex items-center gap-1">
+          <button type="button" onclick="saharOpenEditLedgerModal('${r.accKey}', ${r.rowIdx})"
+                  class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-500 text-amber-800 hover:text-white font-bold text-xs transition inline-flex items-center gap-1 cursor-pointer"
+                  title="تعديل هذه الحركة">
+            <span>✏️</span> تعديل
+          </button>
+          <button type="button" onclick="saharDeleteLedgerRow('${r.accKey}', ${r.rowIdx})"
+                  class="px-2.5 py-1 rounded-lg bg-rose-100 hover:bg-rose-600 text-rose-700 hover:text-white font-bold text-xs transition inline-flex items-center gap-1 cursor-pointer"
+                  title="حذف هذه الحركة">
+            <span>🗑️</span> حذف
+          </button>
+        </div>
       </td>
     `;
     tbody.appendChild(tr);
@@ -3056,10 +3104,10 @@ function saharSaveSheetAsPDF(filename) {
   const element = document.getElementById('s-a4ReportSheet');
   if (typeof html2pdf !== 'undefined') {
     const opt = {
-      margin:       [10, 10, 10, 10],
+      margin:       [8, 8, 8, 8],
       filename:     filename,
       image:        { type: 'jpeg', quality: 0.98 },
-      html2canvas:  { scale: 2, useCORS: true },
+      html2canvas:  { scale: 2, useCORS: true, scrollY: 0, scrollX: 0, letterRendering: true, windowWidth: element.scrollWidth || 794 },
       jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
     };
     html2pdf().set(opt).from(element).save();
@@ -3263,6 +3311,10 @@ function closeLockedModal() {
 }
 
 function openRamyTathmeen() {
+  if (!isProjectUnlocked) {
+    requestProtectedAction("tathmeen");
+    return;
+  }
   document.getElementById('landingScreen').classList.add('hidden');
   document.getElementById('saharWorkspaceScreen').classList.add('hidden');
   if(document.getElementById('tradingWorkspaceScreen')) document.getElementById('tradingWorkspaceScreen').classList.add('hidden');
@@ -3332,28 +3384,76 @@ function refreshAllViews() {
   runInquiry();
 }
 
+function buildRamyLivestockCyclesList() {
+  const buys = appData.assets.filter(x => Number(x.debit || 0) > 0);
+  const sells = appData.assets.filter(x => Number(x.credit || 0) > 0).map((s, i) => ({ ...s, _used: false, _i: i }));
+  const profits = appData.profits.filter(x => Number(x.credit || 0) > 0).map((p, i) => ({ ...p, _used: false, _i: i }));
+
+  function extractHeadNum(text) {
+    const m = String(text || '').match(/(?:عجل|بقرة|رأس)\s*(?:بنية\s*رقم\s*|رقم\s*)?(\d+)/);
+    return m ? m[1] : null;
+  }
+
+  return buys.map((buy) => {
+    const buyVal = Number(buy.debit || 0);
+    const headNum = extractHeadNum(buy.desc);
+
+    // 1) Try matching by explicit head number or exact cost value after/on buy date
+    let sell = sells.find(s => !s._used && headNum && extractHeadNum(s.desc) === headNum);
+    if (!sell) {
+      sell = sells.find(s => !s._used && Number(s.credit) === buyVal && (!buy.date || !s.date || s.date >= buy.date));
+    }
+    if (!sell) {
+      sell = sells.find(s => !s._used && (!buy.date || !s.date || s.date >= buy.date));
+    }
+    if (sell) sell._used = true;
+
+    let prof = null;
+    if (sell) {
+      if (sell.txId) {
+        prof = profits.find(p => !p._used && p.txId === sell.txId);
+      }
+      if (!prof && headNum) {
+        prof = profits.find(p => !p._used && extractHeadNum(p.desc) === headNum);
+      }
+      if (!prof && sell.date) {
+        prof = profits.find(p => !p._used && p.date === sell.date);
+      }
+      if (!prof) {
+        prof = profits.find(p => !p._used);
+      }
+      if (prof) prof._used = true;
+    }
+
+    const profVal = prof ? Number(prof.credit || 0) : null;
+    const sellVal = sell ? (Number(sell.credit || 0) + (profVal || 0)) : null;
+
+    return {
+      buy,
+      sell,
+      prof,
+      buyVal,
+      sellVal,
+      profVal,
+      isSold: Boolean(sell)
+    };
+  });
+}
+
 function renderLivestockCyclesTable() {
   const tbody = document.getElementById('livestockSummaryBody');
   tbody.innerHTML = "";
-  const buys = appData.assets.filter(x => x.debit > 0);
-  const sells = appData.assets.filter(x => x.credit > 0);
-  const profits = appData.profits.filter(x => x.credit > 0);
+  const cycles = buildRamyLivestockCyclesList();
 
-  buys.forEach((buy, idx) => {
-    const sell = sells[idx];
-    const prof = profits[idx];
-    const buyVal = buy.debit;
-    const sellVal = sell ? (sell.credit + (prof ? prof.credit : 0)) : null;
-    const profVal = prof ? prof.credit : null;
-
+  cycles.forEach((c) => {
     const tr = document.createElement('tr');
     tr.innerHTML = `
-      <td class="p-2.5 text-slate-800">${buy.desc} <span class="text-xs text-slate-400 block">${buy.date}</span></td>
-      <td class="p-2.5 text-blue-700">${fmt(buyVal)}</td>
-      <td class="p-2.5 text-emerald-700">${sellVal ? fmt(sellVal) : '-'}</td>
-      <td class="p-2.5 text-purple-700">${profVal ? fmt(profVal) : '-'}</td>
+      <td class="p-2.5 text-slate-800">${c.buy.desc} <span class="text-xs text-slate-400 block">${c.buy.date}</span></td>
+      <td class="p-2.5 text-blue-700">${fmt(c.buyVal)}</td>
+      <td class="p-2.5 text-emerald-700">${c.sellVal ? fmt(c.sellVal) : '-'}</td>
+      <td class="p-2.5 text-purple-700">${c.profVal !== null ? fmt(c.profVal) : '-'}</td>
       <td class="p-2.5">
-        ${sellVal
+        ${c.isSold
           ? '<span class="px-2.5 py-0.5 rounded-full text-xs bg-emerald-100 text-emerald-800">تم البيع</span>'
           : '<span class="px-2.5 py-0.5 rounded-full text-xs bg-amber-100 text-amber-800 font-bold">قائم بالتثمين</span>'}
       </td>
@@ -3396,12 +3496,19 @@ function renderSelectedLedger() {
       <td class="p-3 text-emerald-700 font-bold">${r.debit ? fmt(r.debit) : '-'}</td>
       <td class="p-3 text-rose-700 font-bold">${r.credit ? fmt(r.credit) : '-'}</td>
       <td class="p-3 font-black text-slate-900 bg-amber-50/60">${fmt(running)}</td>
-      <td class="p-3 text-center no-print">
-        <button type="button" onclick="ramyDeleteLedgerRow('${key}', ${idx})"
-                class="px-2.5 py-1 rounded-lg bg-rose-100 hover:bg-rose-600 text-rose-700 hover:text-white font-bold text-xs transition inline-flex items-center gap-1 cursor-pointer"
-                title="حذف هذه الحركة">
-          <span>🗑️</span> حذف
-        </button>
+      <td class="p-3 text-center no-print whitespace-nowrap">
+        <div class="inline-flex items-center gap-1">
+          <button type="button" onclick="ramyOpenEditLedgerModal('${key}', ${idx})"
+                  class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-500 text-amber-800 hover:text-white font-bold text-xs transition inline-flex items-center gap-1 cursor-pointer"
+                  title="تعديل هذه الحركة">
+            <span>✏️</span> تعديل
+          </button>
+          <button type="button" onclick="ramyDeleteLedgerRow('${key}', ${idx})"
+                  class="px-2.5 py-1 rounded-lg bg-rose-100 hover:bg-rose-600 text-rose-700 hover:text-white font-bold text-xs transition inline-flex items-center gap-1 cursor-pointer"
+                  title="حذف هذه الحركة">
+            <span>🗑️</span> حذف
+          </button>
+        </div>
       </td>
     `;
     tbody.appendChild(tr);
@@ -3429,6 +3536,11 @@ function renderJournalCards() {
         </div>
         <div class="flex items-center gap-3">
           <span class="text-xs text-emerald-300 font-bold">التاريخ: ${entry.date}</span>
+          <button type="button" onclick="ramyOpenEditJournalModal(${jIdx})"
+                  class="no-print px-3 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs shadow transition inline-flex items-center gap-1 cursor-pointer"
+                  title="تعديل بيانات هذا القيد">
+            <span>✏️</span> تعديل القيد
+          </button>
           <button type="button" onclick="ramyDeleteJournalEntry(${jIdx})"
                   class="no-print px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-black text-xs shadow transition inline-flex items-center gap-1 cursor-pointer"
                   title="حذف هذا القيد وما يرتبط به من حركات">
@@ -3520,8 +3632,11 @@ function updateSellPreview() {
 }
 
 function getNextEntryNo() {
-  const next = appData.journal.length + 1;
-  return String(next).padStart(2, '0');
+  const maxNo = appData.journal.reduce((mx, j) => {
+    const n = parseInt(String(j.no || '0').replace(/\D/g, ''), 10) || 0;
+    return n > mx ? n : mx;
+  }, 0);
+  return String(maxNo + 1).padStart(2, '0');
 }
 
 function submitQuickEntry(e) {
@@ -3737,11 +3852,19 @@ function runInquiry() {
       <td class="p-3">${r.desc}</td>
       <td class="p-3 text-emerald-700 font-bold">${r.debit ? fmt(r.debit) : '-'}</td>
       <td class="p-3 text-rose-700 font-bold">${r.credit ? fmt(r.credit) : '-'}</td>
-      <td class="p-3 text-center no-print">
-        <button type="button" onclick="ramyDeleteLedgerRow('${r.accKey}', ${r.rowIdx})"
-                class="px-2.5 py-1 rounded-lg bg-rose-100 hover:bg-rose-600 text-rose-700 hover:text-white font-bold text-xs transition inline-flex items-center gap-1 cursor-pointer">
-          <span>🗑️</span> حذف
-        </button>
+      <td class="p-3 text-center no-print whitespace-nowrap">
+        <div class="inline-flex items-center gap-1">
+          <button type="button" onclick="ramyOpenEditLedgerModal('${r.accKey}', ${r.rowIdx})"
+                  class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-500 text-amber-800 hover:text-white font-bold text-xs transition inline-flex items-center gap-1 cursor-pointer"
+                  title="تعديل هذه الحركة">
+            <span>✏️</span> تعديل
+          </button>
+          <button type="button" onclick="ramyDeleteLedgerRow('${r.accKey}', ${r.rowIdx})"
+                  class="px-2.5 py-1 rounded-lg bg-rose-100 hover:bg-rose-600 text-rose-700 hover:text-white font-bold text-xs transition inline-flex items-center gap-1 cursor-pointer"
+                  title="حذف هذه الحركة">
+            <span>🗑️</span> حذف
+          </button>
+        </div>
       </td>
     `;
     tbody.appendChild(tr);
@@ -3869,33 +3992,26 @@ function buildReportPreview(type) {
       ${renderLedgerHTMLTable('profits')}
     ` + footerHTML;
   } else if (type === 'cyclesSummary') {
-    const buys = appData.assets.filter(x => x.debit > 0);
-    const sells = appData.assets.filter(x => x.credit > 0);
-    const profits = appData.profits.filter(x => x.credit > 0);
+    const cycles = buildRamyLivestockCyclesList();
     let totalBuy = 0, totalSell = 0, totalProf = 0, activeCost = 0;
 
-    const rowsHTML = buys.map((buy, idx) => {
-      const sell = sells[idx];
-      const prof = profits[idx];
-      const buyVal = buy.debit;
-      const sellVal = sell ? (sell.credit + (prof ? prof.credit : 0)) : null;
-      const profVal = prof ? prof.credit : null;
-      totalBuy += buyVal;
-      if (sellVal) totalSell += sellVal;
-      else activeCost += buyVal;
-      if (profVal) totalProf += profVal;
+    const rowsHTML = cycles.map((c, idx) => {
+      totalBuy += c.buyVal;
+      if (c.isSold && c.sellVal !== null) totalSell += c.sellVal;
+      else activeCost += c.buyVal;
+      if (c.profVal !== null) totalProf += c.profVal;
 
       return `
         <tr class="${idx % 2 === 0 ? 'bg-white' : 'bg-slate-50'}">
           <td class="p-2.5 border text-center font-bold">${idx + 1}</td>
-          <td class="p-2.5 border font-bold text-slate-800">${buy.desc}</td>
-          <td class="p-2.5 border whitespace-nowrap text-center">${buy.date}</td>
-          <td class="p-2.5 border font-bold text-blue-800">${fmt(buyVal)}</td>
-          <td class="p-2.5 border whitespace-nowrap text-center">${sell ? sell.date : '-'}</td>
-          <td class="p-2.5 border font-bold text-emerald-800">${sellVal ? fmt(sellVal) : '-'}</td>
-          <td class="p-2.5 border font-bold text-purple-800">${profVal ? fmt(profVal) : '-'}</td>
-          <td class="p-2.5 border text-center font-bold ${sellVal ? 'text-emerald-700' : 'text-amber-700'}">
-            ${sellVal ? 'تم البيع' : 'قائم بالتثمين'}
+          <td class="p-2.5 border font-bold text-slate-800">${c.buy.desc}</td>
+          <td class="p-2.5 border whitespace-nowrap text-center">${c.buy.date}</td>
+          <td class="p-2.5 border font-bold text-blue-800">${fmt(c.buyVal)}</td>
+          <td class="p-2.5 border whitespace-nowrap text-center">${c.sell ? c.sell.date : '-'}</td>
+          <td class="p-2.5 border font-bold text-emerald-800">${c.sellVal !== null ? fmt(c.sellVal) : '-'}</td>
+          <td class="p-2.5 border font-bold text-purple-800">${c.profVal !== null ? fmt(c.profVal) : '-'}</td>
+          <td class="p-2.5 border text-center font-bold ${c.isSold ? 'text-emerald-700' : 'text-amber-700'}">
+            ${c.isSold ? 'تم البيع' : 'قائم بالتثمين'}
           </td>
         </tr>
       `;
@@ -4054,10 +4170,10 @@ function saveSheetAsPDF(filename) {
   const element = document.getElementById('a4ReportSheet');
   if (typeof html2pdf !== 'undefined') {
     const opt = {
-      margin:       [10, 10, 10, 10],
+      margin:       [8, 8, 8, 8],
       filename:     filename,
       image:        { type: 'jpeg', quality: 0.98 },
-      html2canvas:  { scale: 2, useCORS: true },
+      html2canvas:  { scale: 2, useCORS: true, scrollY: 0, scrollX: 0, letterRendering: true, windowWidth: element.scrollWidth || 794 },
       jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
     };
     html2pdf().set(opt).from(element).save();
@@ -4144,6 +4260,10 @@ function trSaveData() {
 }
 
 function openRamyTrading() {
+  if (!isProjectUnlocked) {
+    requestProtectedAction("trading");
+    return;
+  }
   document.getElementById('landingScreen').classList.add('hidden');
   document.getElementById('workspaceScreen').classList.add('hidden');
   document.getElementById('saharWorkspaceScreen').classList.add('hidden');
@@ -4713,8 +4833,11 @@ function trRenderDealsTable() {
           ? '<span class="px-2.5 py-1 rounded-full text-xs font-black bg-emerald-100 text-emerald-800">تم البيع</span>'
           : '<span class="px-2.5 py-1 rounded-full text-xs font-black bg-amber-100 text-amber-800">قائم بالمزرعة</span>'}
       </td>
-      <td class="p-3">
-        <button type="button" onclick="trDeleteItem('deals', '${d.id}')" class="px-2.5 py-1 rounded-lg bg-rose-100 hover:bg-rose-600 text-rose-700 hover:text-white font-bold text-xs transition inline-flex items-center gap-1 cursor-pointer"><span>🗑️</span> حذف</button>
+      <td class="p-3 whitespace-nowrap">
+        <div class="inline-flex items-center gap-1">
+          <button type="button" onclick="trOpenEditDealModal('${d.id}')" class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-500 text-amber-800 hover:text-white font-bold text-xs transition inline-flex items-center gap-1 cursor-pointer" title="تعديل هذه الصفقة"><span>✏️</span> تعديل</button>
+          <button type="button" onclick="trDeleteItem('deals', '${d.id}')" class="px-2.5 py-1 rounded-lg bg-rose-100 hover:bg-rose-600 text-rose-700 hover:text-white font-bold text-xs transition inline-flex items-center gap-1 cursor-pointer" title="حذف هذه الصفقة"><span>🗑️</span> حذف</button>
+        </div>
       </td>
     </tr>
   `).join('');
@@ -4738,9 +4861,12 @@ function trRenderSettlementsTable() {
       </td>
       <td class="p-3 font-black ${s.status === 'received' ? 'text-emerald-700' : 'text-amber-700'}">${fmt(s.amount)} ج.م</td>
       <td class="p-3 text-slate-800">${s.note}</td>
-      <td class="p-3 whitespace-nowrap space-x-1 space-x-reverse">
-        ${s.status === 'pending' ? `<button onclick="trMarkPendingAsReceived('${s.id}')" class="px-2 py-1 rounded bg-emerald-600 text-white text-xs font-bold">تحصيل الآن</button>` : ''}
-        <button type="button" onclick="trDeleteItem('settlements', '${s.id}')" class="px-2.5 py-1 rounded-lg bg-rose-100 hover:bg-rose-600 text-rose-700 hover:text-white font-bold text-xs transition inline-flex items-center gap-1 cursor-pointer"><span>🗑️</span> حذف</button>
+      <td class="p-3 whitespace-nowrap">
+        <div class="inline-flex items-center gap-1">
+          ${s.status === 'pending' ? `<button onclick="trMarkPendingAsReceived('${s.id}')" class="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">تحصيل الآن</button>` : ''}
+          <button type="button" onclick="trOpenEditSettlementModal('${s.id}')" class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-500 text-amber-800 hover:text-white font-bold text-xs transition inline-flex items-center gap-1 cursor-pointer" title="تعديل هذه التسوية"><span>✏️</span> تعديل</button>
+          <button type="button" onclick="trDeleteItem('settlements', '${s.id}')" class="px-2.5 py-1 rounded-lg bg-rose-100 hover:bg-rose-600 text-rose-700 hover:text-white font-bold text-xs transition inline-flex items-center gap-1 cursor-pointer" title="حذف هذه التسوية"><span>🗑️</span> حذف</button>
+        </div>
       </td>
     </tr>
   `).join('');
@@ -4762,8 +4888,11 @@ function trRenderCapitalTable() {
         <td class="p-3 font-black text-indigo-800">${paid ? fmt(paid) + ' ج.م' : '—'}</td>
         <td class="p-3 font-black text-emerald-700">${ret ? fmt(ret) + ' ج.م' : '—'}</td>
         <td class="p-3 font-black bg-blue-50 text-indigo-950">${fmt(running)} ج.م</td>
-        <td class="p-3">
-          ${m.id === 'cap_init_2024' ? '<span class="text-xs text-slate-400">أساسي</span>' : `<button type="button" onclick="trDeleteItem('capitalMoves', '${m.id}')" class="px-2.5 py-1 rounded-lg bg-rose-100 hover:bg-rose-600 text-rose-700 hover:text-white font-bold text-xs transition inline-flex items-center gap-1 cursor-pointer"><span>🗑️</span> حذف</button>`}
+        <td class="p-3 text-center whitespace-nowrap">
+          <div class="inline-flex items-center gap-1">
+            <button type="button" onclick="trOpenEditCapitalModal('${m.id}')" class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-500 text-amber-800 hover:text-white font-bold text-xs transition inline-flex items-center gap-1 cursor-pointer" title="تعديل حركة رأس المال"><span>✏️</span> تعديل</button>
+            ${m.id === 'cap_init_2024' ? '<span class="text-[11px] font-bold text-slate-400 px-1.5">أساسي</span>' : `<button type="button" onclick="trDeleteItem('capitalMoves', '${m.id}')" class="px-2.5 py-1 rounded-lg bg-rose-100 hover:bg-rose-600 text-rose-700 hover:text-white font-bold text-xs transition inline-flex items-center gap-1 cursor-pointer" title="حذف حركة رأس المال"><span>🗑️</span> حذف</button>`}
+          </div>
         </td>
       </tr>
     `;
@@ -5629,5 +5758,720 @@ function saharDeleteJournalEntry(jIdx) {
   </div>
 </div>
 
+
+<!-- ==================== نافذة التعديل الشاملة الموحدة لجميع البرامج الثلاثة ==================== -->
+<div id="universalEditModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm hidden items-center justify-center z-[75] p-4 overflow-y-auto">
+  <div class="bg-white rounded-3xl max-w-2xl w-full p-6 md:p-7 text-right shadow-2xl border-t-8 border-amber-500 my-auto transform transition-all">
+    <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-200">
+      <div class="flex items-center gap-2.5">
+        <span class="w-10 h-10 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center text-xl font-black">✏️</span>
+        <div>
+          <h3 id="universalEditTitle" class="text-lg md:text-xl font-black text-slate-900">تعديل البيانات</h3>
+          <p id="universalEditSubtitle" class="text-xs font-bold text-slate-500">تعديل السجل سواء كان من بيانات الإكسل الأصلية أو من الحركات المضافة</p>
+        </div>
+      </div>
+      <button type="button" onclick="closeUniversalEditModal()" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-700 font-black text-lg transition cursor-pointer">✕</button>
+    </div>
+
+    <form id="universalEditForm" onsubmit="submitUniversalEdit(event)" class="space-y-4">
+      <div id="universalEditBody" class="space-y-4 max-h-[68vh] overflow-y-auto px-1"></div>
+
+      <div class="flex flex-wrap justify-end gap-3 pt-4 border-t border-slate-200">
+        <button type="button" onclick="closeUniversalEditModal()"
+                class="px-5 py-2.5 rounded-2xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-black text-sm transition cursor-pointer">
+          إلغاء وتراجع
+        </button>
+        <button type="submit"
+                class="px-7 py-2.5 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white font-black text-sm shadow-lg transition flex items-center gap-1.5 cursor-pointer">
+          <span>💾</span> حفظ التعديلات وتحديث الأرصدة
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+// ==================== نظام التعديل الشامل لجميع البرامج الثلاثة ====================
+let activeEditContext = null;
+
+function openUniversalEditModal(title, subtitle, bodyHtml, onSave) {
+  const modal = document.getElementById('universalEditModal');
+  document.getElementById('universalEditTitle').textContent = title;
+  document.getElementById('universalEditSubtitle').textContent = subtitle;
+  document.getElementById('universalEditBody').innerHTML = bodyHtml;
+  activeEditContext = onSave;
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+}
+
+function closeUniversalEditModal() {
+  const modal = document.getElementById('universalEditModal');
+  modal.classList.add('hidden');
+  modal.classList.remove('flex');
+  activeEditContext = null;
+}
+
+function submitUniversalEdit(e) {
+  e.preventDefault();
+  if (typeof activeEditContext === 'function') {
+    const ok = activeEditContext();
+    if (ok !== false) {
+      closeUniversalEditModal();
+    }
+  }
+}
+
+function escapeAttr(val) {
+  return String(val == null ? '' : val)
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+// -------------------- 1) تعديل حركات وقيود «رامي تثمين» --------------------
+function ramyOpenEditLedgerModal(accKey, rowIdx) {
+  const rows = appData[accKey];
+  if (!rows || !rows[rowIdx]) return;
+  const r = rows[rowIdx];
+  const accName = ACCOUNT_META[accKey] ? ACCOUNT_META[accKey].name : accKey;
+
+  const bodyHtml = `
+    <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3 text-xs font-extrabold text-emerald-900">
+      الحساب: ${accName} ${r.txId ? '• (حركة مرتبطة بقيد مزدوج)' : '• (سجل من بيانات الإكسل الأصلية / حركة مفردة)'}
+    </div>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div>
+        <label class="block text-xs font-extrabold text-slate-700 mb-1">التاريخ</label>
+        <input type="date" id="edRamyDate" value="${escapeAttr(r.date || '')}" class="w-full p-3 rounded-xl border-2 border-slate-200 focus:border-emerald-600 font-bold">
+      </div>
+      <div>
+        <label class="block text-xs font-extrabold text-slate-700 mb-1">مدين (منه) - ج.م</label>
+        <input type="number" id="edRamyDebit" min="0" step="any" value="${Number(r.debit || 0)}" required class="w-full p-3 rounded-xl border-2 border-slate-200 focus:border-emerald-600 font-bold text-emerald-800">
+      </div>
+      <div>
+        <label class="block text-xs font-extrabold text-slate-700 mb-1">دائن (له) - ج.م</label>
+        <input type="number" id="edRamyCredit" min="0" step="any" value="${Number(r.credit || 0)}" required class="w-full p-3 rounded-xl border-2 border-slate-200 focus:border-emerald-600 font-bold text-rose-800">
+      </div>
+    </div>
+    <div>
+      <label class="block text-xs font-extrabold text-slate-700 mb-1">البيان التفصيلي</label>
+      <input type="text" id="edRamyDesc" value="${escapeAttr(r.desc || '')}" required class="w-full p-3 rounded-xl border-2 border-slate-200 focus:border-emerald-600 font-bold">
+    </div>
+    ${r.txId ? `
+      <label class="flex items-center gap-2 bg-amber-50 border border-amber-300 rounded-xl p-3 text-xs font-bold text-amber-950 cursor-pointer">
+        <input type="checkbox" id="edRamySyncJournal" checked class="w-4 h-4 accent-emerald-700">
+        <span>مزامنة التاريخ والقيمة تلقائياً في الطرف المقابل والقيد اليومي المرتبط</span>
+      </label>
+    ` : ''}
+  `;
+
+  openUniversalEditModal(
+    'تعديل حركة في «رامي تثمين»',
+    accName,
+    bodyHtml,
+    function() {
+      const newDate = document.getElementById('edRamyDate').value;
+      const newDebit = Number(document.getElementById('edRamyDebit').value || 0);
+      const newCredit = Number(document.getElementById('edRamyCredit').value || 0);
+      const newDesc = document.getElementById('edRamyDesc').value.trim();
+
+      if (!newDesc) { alert('يرجى إدخال البيان.'); return false; }
+
+      const oldDebit = Number(r.debit || 0);
+      const oldCredit = Number(r.credit || 0);
+      const oldAmt = oldDebit > 0 ? oldDebit : oldCredit;
+      const newAmt = newDebit > 0 ? newDebit : newCredit;
+
+      r.date = newDate;
+      r.debit = newDebit;
+      r.credit = newCredit;
+      r.desc = newDesc;
+
+      const syncEl = document.getElementById('edRamySyncJournal');
+      if (r.txId && syncEl && syncEl.checked) {
+        Object.keys(ACCOUNT_META).forEach(k => {
+          appData[k].forEach(item => {
+            if (item.txId === r.txId && item !== r) {
+              item.date = newDate;
+              if (oldAmt > 0 && newAmt > 0) {
+                if (Number(item.debit) === oldAmt) item.debit = newAmt;
+                if (Number(item.credit) === oldAmt) item.credit = newAmt;
+              }
+            }
+          });
+        });
+        const jEntry = appData.journal.find(j => j.txId === r.txId);
+        if (jEntry) {
+          jEntry.date = newDate;
+          if (jEntry.lines && jEntry.lines.length === 2 && oldAmt > 0 && newAmt > 0) {
+            jEntry.lines.forEach(l => {
+              if (Number(l.debit) === oldAmt) l.debit = newAmt;
+              if (Number(l.credit) === oldAmt) l.credit = newAmt;
+            });
+          }
+        }
+      }
+
+      saveAppData();
+      refreshAllViews();
+      return true;
+    }
+  );
+}
+
+function ramyOpenEditJournalModal(jIdx) {
+  const entry = appData.journal[jIdx];
+  if (!entry) return;
+
+  const linesHtml = entry.lines.map((l, idx) => `
+    <tr class="ed-j-row border-b border-slate-200">
+      <td class="p-2">
+        <input type="text" value="${escapeAttr(l.account)}" class="ed-j-acc w-full p-2 rounded-lg border border-slate-300 font-bold text-xs">
+      </td>
+      <td class="p-2 w-28">
+        <input type="number" min="0" step="any" value="${Number(l.debit || 0)}" oninput="updateUniversalJournalTotals()" class="ed-j-deb w-full p-2 rounded-lg border border-slate-300 font-bold text-xs text-emerald-800">
+      </td>
+      <td class="p-2 w-28">
+        <input type="number" min="0" step="any" value="${Number(l.credit || 0)}" oninput="updateUniversalJournalTotals()" class="ed-j-cred w-full p-2 rounded-lg border border-slate-300 font-bold text-xs text-blue-800">
+      </td>
+    </tr>
+  `).join('');
+
+  const bodyHtml = `
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+      <div>
+        <label class="block text-xs font-extrabold text-slate-700 mb-1">رقم القيد</label>
+        <input type="text" id="edJNo" value="${escapeAttr(entry.no)}" required class="w-full p-2.5 rounded-xl border-2 border-slate-200 font-black">
+      </div>
+      <div>
+        <label class="block text-xs font-extrabold text-slate-700 mb-1">تاريخ القيد</label>
+        <input type="date" id="edJDate" value="${escapeAttr(entry.date || '')}" class="w-full p-2.5 rounded-xl border-2 border-slate-200 font-bold">
+      </div>
+      <div>
+        <label class="block text-xs font-extrabold text-slate-700 mb-1">حالة التوازن</label>
+        <div id="edJBalanceBadge" class="p-2.5 rounded-xl bg-emerald-100 text-emerald-900 font-black text-xs text-center">متوازن ✓</div>
+      </div>
+    </div>
+    <div>
+      <label class="block text-xs font-extrabold text-slate-700 mb-1">عنوان / شرح القيد</label>
+      <input type="text" id="edJTitle" value="${escapeAttr(entry.title)}" required class="w-full p-2.5 rounded-xl border-2 border-slate-200 font-bold">
+    </div>
+    <div class="overflow-x-auto border rounded-2xl">
+      <table class="w-full text-right text-xs">
+        <thead class="bg-slate-800 text-white">
+          <tr>
+            <th class="p-2">الحساب</th>
+            <th class="p-2">مدين (منه)</th>
+            <th class="p-2">دائن (له)</th>
+          </tr>
+        </thead>
+        <tbody>${linesHtml}</tbody>
+      </table>
+    </div>
+  `;
+
+  openUniversalEditModal(
+    `تعديل القيد رقم (${entry.no}) — رامي تثمين`,
+    'تعديل رقم القيد أو التاريخ أو الشرح أو مبالغ أطراف القيد',
+    bodyHtml,
+    function() {
+      const newNo = document.getElementById('edJNo').value.trim();
+      const newDate = document.getElementById('edJDate').value;
+      const newTitle = document.getElementById('edJTitle').value.trim();
+      const newLines = [];
+      let sumD = 0, sumC = 0;
+
+      document.querySelectorAll('.ed-j-row').forEach(tr => {
+        const account = tr.querySelector('.ed-j-acc').value.trim();
+        const debit = Number(tr.querySelector('.ed-j-deb').value || 0);
+        const credit = Number(tr.querySelector('.ed-j-cred').value || 0);
+        sumD += debit;
+        sumC += credit;
+        newLines.push({ account, debit, credit });
+      });
+
+      if (newLines.length > 0 && sumD !== sumC) {
+        alert('⚠️ يجب أن يتساوى إجمالي المدين (' + fmt(sumD) + ') مع إجمالي الدائن (' + fmt(sumC) + ').');
+        return false;
+      }
+
+      const oldLines = entry.lines || [];
+      entry.no = newNo;
+      entry.date = newDate;
+      entry.title = newTitle;
+      entry.lines = newLines;
+
+      if (entry.txId) {
+        Object.keys(ACCOUNT_META).forEach(k => {
+          appData[k].forEach(item => {
+            if (item.txId === entry.txId) {
+              item.date = newDate;
+              oldLines.forEach((ol, li) => {
+                if (newLines[li]) {
+                  if (ol.debit > 0 && Number(item.debit) === Number(ol.debit)) item.debit = newLines[li].debit;
+                  if (ol.credit > 0 && Number(item.credit) === Number(ol.credit)) item.credit = newLines[li].credit;
+                }
+              });
+            }
+          });
+        });
+      }
+
+      saveAppData();
+      refreshAllViews();
+      return true;
+    }
+  );
+  updateUniversalJournalTotals();
+}
+
+// -------------------- 2) تعديل حركات وقيود «سحر تثمين» --------------------
+function saharOpenEditLedgerModal(accKey, rowIdx) {
+  const rows = saharAppData[accKey];
+  if (!rows || !rows[rowIdx]) return;
+  const r = rows[rowIdx];
+  const accName = SAHAR_ACCOUNT_META[accKey] ? SAHAR_ACCOUNT_META[accKey].name : accKey;
+
+  const bodyHtml = `
+    <div class="bg-rose-50 border border-rose-200 rounded-2xl p-3 text-xs font-extrabold text-rose-950">
+      الحساب: ${accName} ${r.txId ? '• (حركة مرتبطة بقيد مزدوج)' : '• (سجل من بيانات إكسل سحر الأصلية)'}
+    </div>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div>
+        <label class="block text-xs font-extrabold text-slate-700 mb-1">التاريخ (اتركه فارغاً إن لم يوجد)</label>
+        <input type="date" id="edSaharDate" value="${escapeAttr(r.date || '')}" class="w-full p-3 rounded-xl border-2 border-slate-200 focus:border-rose-600 font-bold">
+      </div>
+      <div>
+        <label class="block text-xs font-extrabold text-slate-700 mb-1">مدين (منه) - ج.م</label>
+        <input type="number" id="edSaharDebit" min="0" step="any" value="${Number(r.debit || 0)}" required class="w-full p-3 rounded-xl border-2 border-slate-200 focus:border-rose-600 font-bold text-rose-800">
+      </div>
+      <div>
+        <label class="block text-xs font-extrabold text-slate-700 mb-1">دائن (له) - ج.م</label>
+        <input type="number" id="edSaharCredit" min="0" step="any" value="${Number(r.credit || 0)}" required class="w-full p-3 rounded-xl border-2 border-slate-200 focus:border-rose-600 font-bold text-purple-800">
+      </div>
+    </div>
+    <div>
+      <label class="block text-xs font-extrabold text-slate-700 mb-1">البيان التفصيلي</label>
+      <input type="text" id="edSaharDesc" value="${escapeAttr(r.desc || '')}" required class="w-full p-3 rounded-xl border-2 border-slate-200 focus:border-rose-600 font-bold">
+    </div>
+    ${r.txId ? `
+      <label class="flex items-center gap-2 bg-amber-50 border border-amber-300 rounded-xl p-3 text-xs font-bold text-amber-950 cursor-pointer">
+        <input type="checkbox" id="edSaharSyncJournal" checked class="w-4 h-4 accent-rose-700">
+        <span>مزامنة التاريخ والقيمة تلقائياً في الطرف المقابل والقيد اليومي المرتبط</span>
+      </label>
+    ` : ''}
+  `;
+
+  openUniversalEditModal(
+    'تعديل حركة في «سحر تثمين»',
+    accName,
+    bodyHtml,
+    function() {
+      const newDate = document.getElementById('edSaharDate').value;
+      const newDebit = Number(document.getElementById('edSaharDebit').value || 0);
+      const newCredit = Number(document.getElementById('edSaharCredit').value || 0);
+      const newDesc = document.getElementById('edSaharDesc').value.trim();
+
+      if (!newDesc) { alert('يرجى إدخال البيان.'); return false; }
+
+      const oldDebit = Number(r.debit || 0);
+      const oldCredit = Number(r.credit || 0);
+      const oldAmt = oldDebit > 0 ? oldDebit : oldCredit;
+      const newAmt = newDebit > 0 ? newDebit : newCredit;
+
+      r.date = newDate;
+      r.debit = newDebit;
+      r.credit = newCredit;
+      r.desc = newDesc;
+
+      const syncEl = document.getElementById('edSaharSyncJournal');
+      if (r.txId && syncEl && syncEl.checked) {
+        Object.keys(SAHAR_ACCOUNT_META).forEach(k => {
+          saharAppData[k].forEach(item => {
+            if (item.txId === r.txId && item !== r) {
+              item.date = newDate;
+              if (oldAmt > 0 && newAmt > 0) {
+                if (Number(item.debit) === oldAmt) item.debit = newAmt;
+                if (Number(item.credit) === oldAmt) item.credit = newAmt;
+              }
+            }
+          });
+        });
+        const jEntry = saharAppData.journal.find(j => j.txId === r.txId);
+        if (jEntry) {
+          jEntry.date = newDate;
+          if (jEntry.lines && jEntry.lines.length === 2 && oldAmt > 0 && newAmt > 0) {
+            jEntry.lines.forEach(l => {
+              if (Number(l.debit) === oldAmt) l.debit = newAmt;
+              if (Number(l.credit) === oldAmt) l.credit = newAmt;
+            });
+          }
+        }
+      }
+
+      saharSaveAppData();
+      saharRefreshAllViews();
+      return true;
+    }
+  );
+}
+
+function saharOpenEditJournalModal(jIdx) {
+  const entry = saharAppData.journal[jIdx];
+  if (!entry) return;
+
+  const linesHtml = entry.lines.map((l) => `
+    <tr class="ed-j-row border-b border-slate-200">
+      <td class="p-2">
+        <input type="text" value="${escapeAttr(l.account)}" class="ed-j-acc w-full p-2 rounded-lg border border-slate-300 font-bold text-xs">
+      </td>
+      <td class="p-2 w-28">
+        <input type="number" min="0" step="any" value="${Number(l.debit || 0)}" oninput="updateUniversalJournalTotals()" class="ed-j-deb w-full p-2 rounded-lg border border-slate-300 font-bold text-xs text-rose-800">
+      </td>
+      <td class="p-2 w-28">
+        <input type="number" min="0" step="any" value="${Number(l.credit || 0)}" oninput="updateUniversalJournalTotals()" class="ed-j-cred w-full p-2 rounded-lg border border-slate-300 font-bold text-xs text-purple-800">
+      </td>
+    </tr>
+  `).join('');
+
+  const bodyHtml = `
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+      <div>
+        <label class="block text-xs font-extrabold text-slate-700 mb-1">رقم القيد</label>
+        <input type="text" id="edJNo" value="${escapeAttr(entry.no)}" required class="w-full p-2.5 rounded-xl border-2 border-slate-200 font-black">
+      </div>
+      <div>
+        <label class="block text-xs font-extrabold text-slate-700 mb-1">تاريخ القيد</label>
+        <input type="date" id="edJDate" value="${escapeAttr(entry.date || '')}" class="w-full p-2.5 rounded-xl border-2 border-slate-200 font-bold">
+      </div>
+      <div>
+        <label class="block text-xs font-extrabold text-slate-700 mb-1">حالة التوازن</label>
+        <div id="edJBalanceBadge" class="p-2.5 rounded-xl bg-emerald-100 text-emerald-900 font-black text-xs text-center">متوازن ✓</div>
+      </div>
+    </div>
+    <div>
+      <label class="block text-xs font-extrabold text-slate-700 mb-1">عنوان / شرح القيد</label>
+      <input type="text" id="edJTitle" value="${escapeAttr(entry.title)}" required class="w-full p-2.5 rounded-xl border-2 border-slate-200 font-bold">
+    </div>
+    ${entry.lines.length > 0 ? `
+      <div class="overflow-x-auto border rounded-2xl">
+        <table class="w-full text-right text-xs">
+          <thead class="bg-rose-950 text-white">
+            <tr>
+              <th class="p-2">الحساب</th>
+              <th class="p-2">مدين (منه)</th>
+              <th class="p-2">دائن (له)</th>
+            </tr>
+          </thead>
+          <tbody>${linesHtml}</tbody>
+        </table>
+      </div>
+    ` : '<p class="text-xs text-slate-500 bg-slate-50 p-3 rounded-xl font-bold">هذا القيد لا يحتوي على سطور تفصيلية في دفتر اليومية؛ يمكنك تعديل رقمه وتاريخه وشرحه.</p>'}
+  `;
+
+  openUniversalEditModal(
+    `تعديل القيد رقم (${entry.no}) — سحر تثمين`,
+    'تعديل رقم القيد أو التاريخ أو الشرح أو مبالغ أطراف القيد',
+    bodyHtml,
+    function() {
+      const newNo = document.getElementById('edJNo').value.trim();
+      const newDate = document.getElementById('edJDate').value;
+      const newTitle = document.getElementById('edJTitle').value.trim();
+      const newLines = [];
+      let sumD = 0, sumC = 0;
+
+      document.querySelectorAll('.ed-j-row').forEach(tr => {
+        const account = tr.querySelector('.ed-j-acc').value.trim();
+        const debit = Number(tr.querySelector('.ed-j-deb').value || 0);
+        const credit = Number(tr.querySelector('.ed-j-cred').value || 0);
+        sumD += debit;
+        sumC += credit;
+        newLines.push({ account, debit, credit });
+      });
+
+      if (newLines.length > 0 && sumD !== sumC) {
+        alert('⚠️ يجب أن يتساوى إجمالي المدين (' + fmt(sumD) + ') مع إجمالي الدائن (' + fmt(sumC) + ').');
+        return false;
+      }
+
+      const oldLines = entry.lines || [];
+      entry.no = newNo;
+      entry.date = newDate;
+      entry.title = newTitle;
+      if (newLines.length > 0) entry.lines = newLines;
+
+      if (entry.txId) {
+        Object.keys(SAHAR_ACCOUNT_META).forEach(k => {
+          saharAppData[k].forEach(item => {
+            if (item.txId === entry.txId) {
+              item.date = newDate;
+              oldLines.forEach((ol, li) => {
+                if (newLines[li]) {
+                  if (ol.debit > 0 && Number(item.debit) === Number(ol.debit)) item.debit = newLines[li].debit;
+                  if (ol.credit > 0 && Number(item.credit) === Number(ol.credit)) item.credit = newLines[li].credit;
+                }
+              });
+            }
+          });
+        });
+      }
+
+      saharSaveAppData();
+      saharRefreshAllViews();
+      return true;
+    }
+  );
+  updateUniversalJournalTotals();
+}
+
+function updateUniversalJournalTotals() {
+  const badge = document.getElementById('edJBalanceBadge');
+  if (!badge) return;
+  let sumD = 0, sumC = 0;
+  document.querySelectorAll('.ed-j-deb').forEach(el => sumD += Number(el.value || 0));
+  document.querySelectorAll('.ed-j-cred').forEach(el => sumC += Number(el.value || 0));
+  if (sumD === sumC) {
+    badge.textContent = `متوازن ✓ (${fmt(sumD)})`;
+    badge.className = "p-2.5 rounded-xl bg-emerald-100 text-emerald-900 font-black text-xs text-center";
+  } else {
+    badge.textContent = `غير متوازن (${fmt(sumD)} ≠ ${fmt(sumC)})`;
+    badge.className = "p-2.5 rounded-xl bg-rose-100 text-rose-900 font-black text-xs text-center";
+  }
+}
+
+// -------------------- 3) تعديل صفقات وتسويات ورأس مال «رامي متاجرة» --------------------
+function trOpenEditDealModal(id) {
+  const d = trData.deals.find(x => x.id === id);
+  if (!d) return;
+
+  const bodyHtml = `
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div>
+        <label class="block text-xs font-extrabold text-slate-700 mb-1">تاريخ الشراء</label>
+        <input type="date" id="edTrDealBuyDate" value="${escapeAttr(d.buyDate)}" required class="w-full p-2.5 rounded-xl border-2 border-slate-200 font-bold">
+      </div>
+      <div>
+        <label class="block text-xs font-extrabold text-slate-700 mb-1">حالة الصفقة</label>
+        <select id="edTrDealStatus" onchange="toggleTrEditDealSellBox()" class="w-full p-2.5 rounded-xl border-2 border-slate-200 font-bold bg-slate-50">
+          <option value="active" ${d.status === 'active' ? 'selected' : ''}>قائم بالمزرعة (لم يُبع بعد)</option>
+          <option value="sold" ${d.status === 'sold' ? 'selected' : ''}>تم البيع</option>
+        </select>
+      </div>
+    </div>
+    <div>
+      <label class="block text-xs font-extrabold text-slate-700 mb-1">وصف / بيان الرأس أو الصفقة</label>
+      <input type="text" id="edTrDealTitle" value="${escapeAttr(d.title)}" required class="w-full p-2.5 rounded-xl border-2 border-slate-200 font-bold">
+    </div>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div>
+        <label class="block text-xs font-extrabold text-slate-700 mb-1">ثمن الشراء الأساسي (ج.م)</label>
+        <input type="number" id="edTrDealBuyPrice" min="0" step="any" value="${Number(d.buyPrice || 0)}" required class="w-full p-2.5 rounded-xl border-2 border-slate-200 font-bold">
+      </div>
+      <div>
+        <label class="block text-xs font-extrabold text-slate-700 mb-1">مصاريف الشراء والنقل (ج.م)</label>
+        <input type="number" id="edTrDealBuyExp" min="0" step="any" value="${Number(d.buyExpenses || 0)}" class="w-full p-2.5 rounded-xl border-2 border-slate-200 font-bold">
+      </div>
+    </div>
+    <div>
+      <label class="block text-xs font-extrabold text-slate-700 mb-1">ملاحظات الشراء</label>
+      <input type="text" id="edTrDealBuyNotes" value="${escapeAttr(d.buyNotes || '')}" class="w-full p-2.5 rounded-xl border-2 border-slate-200 font-bold">
+    </div>
+
+    <div id="edTrDealSellBox" class="${d.status === 'sold' ? '' : 'hidden'} p-4 rounded-2xl bg-blue-50 border border-blue-200 space-y-3">
+      <div class="text-xs font-black text-blue-900">بيانات البيع وتوزيع الربح (مناصفة 50% / 50%)</div>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div>
+          <label class="block text-xs font-extrabold text-slate-700 mb-1">تاريخ البيع</label>
+          <input type="date" id="edTrDealSellDate" value="${escapeAttr(d.sellDate || '')}" class="w-full p-2.5 rounded-xl border border-slate-300 font-bold bg-white">
+        </div>
+        <div>
+          <label class="block text-xs font-extrabold text-slate-700 mb-1">سعر البيع الإجمالي</label>
+          <input type="number" id="edTrDealSellPrice" min="0" step="any" value="${Number(d.sellPrice || 0)}" class="w-full p-2.5 rounded-xl border border-slate-300 font-bold bg-white">
+        </div>
+        <div>
+          <label class="block text-xs font-extrabold text-slate-700 mb-1">مصاريف بيع إضافية</label>
+          <input type="number" id="edTrDealSellExp" min="0" step="any" value="${Number(d.sellExtraExp || 0)}" class="w-full p-2.5 rounded-xl border border-slate-300 font-bold bg-white">
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-extrabold text-slate-700 mb-1">ملاحظات البيع واسم المشتري</label>
+        <input type="text" id="edTrDealSellNotes" value="${escapeAttr(d.sellNotes || '')}" class="w-full p-2.5 rounded-xl border border-slate-300 font-bold bg-white">
+      </div>
+    </div>
+  `;
+
+  openUniversalEditModal(
+    'تعديل صفقة في «رامي متاجرة»',
+    d.title,
+    bodyHtml,
+    function() {
+      const buyDate = document.getElementById('edTrDealBuyDate').value;
+      const status = document.getElementById('edTrDealStatus').value;
+      const title = document.getElementById('edTrDealTitle').value.trim();
+      const buyPrice = Number(document.getElementById('edTrDealBuyPrice').value || 0);
+      const buyExpenses = Number(document.getElementById('edTrDealBuyExp').value || 0);
+      const buyNotes = document.getElementById('edTrDealBuyNotes').value.trim();
+      const totalBuyCost = buyPrice + buyExpenses;
+
+      d.buyDate = buyDate;
+      d.status = status;
+      d.title = title;
+      d.buyPrice = buyPrice;
+      d.buyExpenses = buyExpenses;
+      d.totalBuyCost = totalBuyCost;
+      d.buyNotes = buyNotes;
+
+      if (status === 'sold') {
+        const sellDate = document.getElementById('edTrDealSellDate').value;
+        const sellPrice = Number(document.getElementById('edTrDealSellPrice').value || 0);
+        const sellExtraExp = Number(document.getElementById('edTrDealSellExp').value || 0);
+        const sellNotes = document.getElementById('edTrDealSellNotes').value.trim();
+        const netSell = sellPrice - sellExtraExp;
+        const profit = netSell - totalBuyCost;
+
+        d.sellDate = sellDate;
+        d.sellPrice = sellPrice;
+        d.sellExtraExp = sellExtraExp;
+        d.netSell = netSell;
+        d.profit = profit;
+        d.ramyShare = profit / 2;
+        d.obadaShare = profit / 2;
+        d.sellNotes = sellNotes;
+      } else {
+        d.sellDate = '';
+        d.sellPrice = 0;
+        d.sellExtraExp = 0;
+        d.netSell = 0;
+        d.profit = 0;
+        d.ramyShare = 0;
+        d.obadaShare = 0;
+        d.sellNotes = '';
+      }
+
+      trSaveData();
+      trRefreshAll();
+      return true;
+    }
+  );
+}
+
+function toggleTrEditDealSellBox() {
+  const st = document.getElementById('edTrDealStatus').value;
+  const box = document.getElementById('edTrDealSellBox');
+  if (!box) return;
+  if (st === 'sold') box.classList.remove('hidden');
+  else box.classList.add('hidden');
+}
+
+function trOpenEditSettlementModal(id) {
+  const s = trData.settlements.find(x => x.id === id);
+  if (!s) return;
+
+  const bodyHtml = `
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div>
+        <label class="block text-xs font-extrabold text-slate-700 mb-1">حالة التسوية</label>
+        <select id="edTrSetStatus" class="w-full p-2.5 rounded-xl border-2 border-slate-200 font-bold bg-slate-50">
+          <option value="received" ${s.status === 'received' ? 'selected' : ''}>✅ تم الاستلام</option>
+          <option value="pending" ${s.status === 'pending' ? 'selected' : ''}>⏳ لم يُستلم بعد (مؤجل)</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-extrabold text-slate-700 mb-1">التاريخ</label>
+        <input type="date" id="edTrSetDate" value="${escapeAttr(s.date)}" required class="w-full p-2.5 rounded-xl border-2 border-slate-200 font-bold">
+      </div>
+    </div>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div>
+        <label class="block text-xs font-extrabold text-slate-700 mb-1">عن شهر / فترة / بند</label>
+        <input type="text" id="edTrSetMonth" value="${escapeAttr(s.monthLabel)}" required class="w-full p-2.5 rounded-xl border-2 border-slate-200 font-bold">
+      </div>
+      <div>
+        <label class="block text-xs font-extrabold text-slate-700 mb-1">المبلغ (ج.م)</label>
+        <input type="number" id="edTrSetAmount" min="0" step="any" value="${Number(s.amount || 0)}" required class="w-full p-2.5 rounded-xl border-2 border-slate-200 font-bold text-indigo-900">
+      </div>
+    </div>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div>
+        <label class="block text-xs font-extrabold text-slate-700 mb-1">التصنيف</label>
+        <input type="text" id="edTrSetCat" value="${escapeAttr(s.category || '')}" class="w-full p-2.5 rounded-xl border-2 border-slate-200 font-bold">
+      </div>
+      <div>
+        <label class="block text-xs font-extrabold text-slate-700 mb-1">طريقة الاستلام (إن وجدت)</label>
+        <input type="text" id="edTrSetMethod" value="${escapeAttr(s.method || '')}" class="w-full p-2.5 rounded-xl border-2 border-slate-200 font-bold">
+      </div>
+    </div>
+    <div>
+      <label class="block text-xs font-extrabold text-slate-700 mb-1">البيان (ماذا فعلت بالربح / أو سبب عدم الاستلام)</label>
+      <textarea id="edTrSetNote" rows="3" required class="w-full p-2.5 rounded-xl border-2 border-slate-200 font-bold">${escapeAttr(s.note || '')}</textarea>
+    </div>
+  `;
+
+  openUniversalEditModal(
+    'تعديل التسوية الشهرية في «رامي متاجرة»',
+    s.monthLabel,
+    bodyHtml,
+    function() {
+      s.status = document.getElementById('edTrSetStatus').value;
+      s.date = document.getElementById('edTrSetDate').value;
+      s.monthLabel = document.getElementById('edTrSetMonth').value.trim();
+      s.amount = Number(document.getElementById('edTrSetAmount').value || 0);
+      s.category = document.getElementById('edTrSetCat').value.trim();
+      s.method = document.getElementById('edTrSetMethod').value.trim();
+      s.note = document.getElementById('edTrSetNote').value.trim();
+
+      trSaveData();
+      trRefreshAll();
+      return true;
+    }
+  );
+}
+
+function trOpenEditCapitalModal(id) {
+  const m = trData.capitalMoves.find(x => x.id === id);
+  if (!m) return;
+
+  const bodyHtml = `
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div>
+        <label class="block text-xs font-extrabold text-slate-700 mb-1">نوع الحركة</label>
+        <select id="edTrCapType" class="w-full p-2.5 rounded-xl border-2 border-slate-200 font-bold bg-slate-50">
+          <option value="add" ${m.type === 'add' ? 'selected' : ''}>دفع / إضافة رأس مال (+)</option>
+          <option value="withdraw" ${m.type === 'withdraw' ? 'selected' : ''}>استرداد / سحب رأس مال (-)</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-extrabold text-slate-700 mb-1">التاريخ</label>
+        <input type="date" id="edTrCapDate" value="${escapeAttr(m.date)}" required class="w-full p-2.5 rounded-xl border-2 border-slate-200 font-bold">
+      </div>
+      <div>
+        <label class="block text-xs font-extrabold text-slate-700 mb-1">المبلغ (ج.م)</label>
+        <input type="number" id="edTrCapAmount" min="0" step="any" value="${Number(m.amount || 0)}" required class="w-full p-2.5 rounded-xl border-2 border-slate-200 font-bold text-indigo-900">
+      </div>
+    </div>
+    <div>
+      <label class="block text-xs font-extrabold text-slate-700 mb-1">البيان والملاحظات</label>
+      <textarea id="edTrCapNote" rows="3" required class="w-full p-2.5 rounded-xl border-2 border-slate-200 font-bold">${escapeAttr(m.note || '')}</textarea>
+    </div>
+  `;
+
+  openUniversalEditModal(
+    'تعديل حركة رأس المال في «رامي متاجرة»',
+    m.id === 'cap_init_2024' ? 'تعديل بيانات رأس المال الافتتاحي المدفوع في بداية المشروع' : 'تعديل حركة رأس المال',
+    bodyHtml,
+    function() {
+      m.type = document.getElementById('edTrCapType').value;
+      m.date = document.getElementById('edTrCapDate').value;
+      m.amount = Number(document.getElementById('edTrCapAmount').value || 0);
+      m.note = document.getElementById('edTrCapNote').value.trim();
+
+      trSaveData();
+      trRefreshAll();
+      return true;
+    }
+  );
+}
+</script>
 </body>
 </html>
